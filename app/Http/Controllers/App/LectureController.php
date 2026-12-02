@@ -6,6 +6,7 @@ use App\Bibliotheque\Hasard;
 use App\Bibliotheque\PageDesignee;
 use App\Bibliotheque\Popularite;
 use App\Http\Controllers\Controller;
+use App\Http\Requetes\Lecteur;
 use App\Http\Ressources\AnnotationRessource;
 use App\Models\ActiviteJour;
 use App\Models\Adresse;
@@ -47,7 +48,7 @@ class LectureController extends Controller
     {
         $page = PageDesignee::depuis($adresse, $request->query('bibliotheque'));
         $bibliotheque = $page->bibliotheque;
-        $lecteur = self::membre($request);
+        $lecteur = Lecteur::depuis($request);
 
         $texte = $bibliotheque->est_locale ? $moteur->lire($adresse) : $pairs->lirePage($bibliotheque, $adresse);
         ActiviteJour::compter('pages_lues');
@@ -64,17 +65,6 @@ class LectureController extends Controller
             'marque_page' => self::monMarquePage($enregistree, $lecteur),
             'annotations' => self::annotations($enregistree, $lecteur),
         ]);
-    }
-
-    /**
-     * Le membre connecté, s'il a envoyé un jeton valide et que son compte n'est pas suspendu ;
-     * sinon, on le lit comme un visiteur.
-     */
-    private static function membre(Request $request): ?Utilisateur
-    {
-        $utilisateur = $request->user('sanctum');
-
-        return $utilisateur instanceof Utilisateur && ! $utilisateur->estSuspendu() ? $utilisateur : null;
     }
 
     private static function monVote(?Adresse $adresse, ?Utilisateur $lecteur): ?int

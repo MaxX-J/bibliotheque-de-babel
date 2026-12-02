@@ -34,4 +34,10 @@ class LienCourt extends Model
     {
         return $this->belongsTo(Adresse::class);
     }
+
+    /** @return BelongsTo<Collection, $this> */
+    public function collection(): BelongsTo
+    {
+        return $this->belongsTo(Collection::class);
+    }
 }

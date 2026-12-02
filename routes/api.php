@@ -5,7 +5,9 @@ use App\Http\Controllers\App\CollectionController;
 use App\Http\Controllers\App\CompteController;
 use App\Http\Controllers\App\InfosController;
 use App\Http\Controllers\App\LectureController;
+use App\Http\Controllers\App\LienCourtController;
 use App\Http\Controllers\App\MarquePageController;
+use App\Http\Controllers\App\SignalementController;
 use App\Http\Controllers\App\VoteController;
 use App\Http\Controllers\Reseau\DecouverteController;
 use App\Http\Controllers\Reseau\IdentiteController;
@@ -42,6 +44,13 @@ Route::prefix('app')->group(function () {
         Route::get('/infos', InfosController::class);
         Route::get('/hasard', [LectureController::class, 'hasard']);
         Route::get('/pages/{adresse}', [LectureController::class, 'page']);
+        Route::get('/liens-courts/{slug}', [LienCourtController::class, 'show']);
+    });
+
+    // Actions sans compte : la limite de la porte réseau les protège (A10).
+    Route::middleware('throttle:reseau')->group(function () {
+        Route::post('/liens-courts', [LienCourtController::class, 'store']);
+        Route::post('/signalements', [SignalementController::class, 'store']);
     });
 
     // Comptes (V19, M1, M9, M10).
@@ -77,6 +86,11 @@ Route::prefix('app')->group(function () {
         Route::post('/moi/collections/{id}/pages', [CollectionController::class, 'ajouterPage']);
         Route::put('/moi/collections/{id}/pages', [CollectionController::class, 'ordonnerPages']);
         Route::delete('/moi/collections/{id}/pages/{position}', [CollectionController::class, 'retirerPage']);
+
+        // Liens courts et signalements du membre (V11, V18).
+        Route::get('/moi/liens-courts', [LienCourtController::class, 'mesLiens']);
+        Route::delete('/moi/liens-courts/{slug}', [LienCourtController::class, 'destroy']);
+        Route::get('/moi/signalements', [SignalementController::class, 'mesSignalements']);
 
         // Annotations (M6).
         Route::get('/moi/annotations', [AnnotationController::class, 'index']);

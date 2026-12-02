@@ -2,6 +2,8 @@
 
 namespace App\Moderation;
 
+use App\Bibliotheque\Adresse as AdresseValide;
+use App\Bibliotheque\Validation;
 use App\Exceptions\ErreurApi;
 use App\Models\Adresse;
 use App\Models\TexteBanni;
@@ -26,9 +28,13 @@ final class VerificationTextesBannis
         private readonly ClientPair $pairs,
     ) {}
 
+    /**
+     * Une page, ou un livre entier : pour un livre, les 410 pages sont vérifiées et c'est
+     * l'adresse du livre qui est marquée (étape 4).
+     */
     public function verifier(Adresse $adresse): void
     {
-        if ($adresse->texte_banni_id !== null || $adresse->page === null) {
+        if ($adresse->texte_banni_id !== null) {
             return;
         }
 
@@ -38,31 +44,45 @@ final class VerificationTextesBannis
             return;
         }
 
-        $page = $this->lire($adresse);
+        foreach ($this->lire($adresse) as $page) {
+            $trouve = $textes->first(fn (TexteBanni $texte) => str_contains($page, $texte->texte));
 
-        if ($page === null) {
-            return;
-        }
+            if ($trouve !== null) {
+                $adresse->update(['texte_banni_id' => $trouve->id]);
 
-        $trouve = $textes->first(fn (TexteBanni $texte) => str_contains($page, $texte->texte));
-
-        if ($trouve !== null) {
-            $adresse->update(['texte_banni_id' => $trouve->id]);
+                return;
+            }
         }
     }
 
-    private function lire(Adresse $adresse): ?string
+    /**
+     * Le texte de la page, ou des 410 pages du livre ; rien si le pair ne répond pas.
+     *
+     * @return list<string>
+     */
+    private function lire(Adresse $adresse): array
     {
-        $bibliotheque = $adresse->bibliotheque;
+        $valeur = $adresse->valeur();
+        $pages = $valeur->estUnLivre()
+            ? array_map(
+                fn (int $page) => (string) new AdresseValide($valeur->hexagone, $valeur->mur, $valeur->etagere, $valeur->volume, $page),
+                range(1, Moteur::PAGES),
+            )
+            : [(string) $valeur];
 
-        if ($bibliotheque->est_locale) {
-            return $this->moteur->lire($adresse->ecriture());
+        // Le dernier hexagone ne contient qu'une page : on ne lit que les pages qui existent.
+        $pages = array_values(array_filter($pages, fn (string $page) => Validation::valider($page)->estValide()));
+
+        if ($adresse->bibliotheque->est_locale) {
+            return array_map(fn (string $page) => $this->moteur->lire($page), $pages);
         }
 
         try {
-            return $this->pairs->lirePage($bibliotheque, $adresse->ecriture());
+            return $valeur->estUnLivre()
+                ? array_values($this->pairs->lirePages($adresse->bibliotheque, $pages))
+                : [$this->pairs->lirePage($adresse->bibliotheque, $pages[0])];
         } catch (ErreurApi) {
-            return null;
+            return [];
         }
     }
 }

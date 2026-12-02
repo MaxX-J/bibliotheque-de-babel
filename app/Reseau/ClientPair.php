@@ -34,9 +34,7 @@ final class ClientPair
             && array_keys($page) === ['bibliotheque', 'adresse', 'texte']
             && $page['bibliotheque'] === $pair->identifiant
             && $page['adresse'] === $adresse
-            && is_string($page['texte'])
-            && strlen($page['texte']) === Moteur::LONGUEUR_PAGE
-            && preg_match('/\A[a-z ,.]+\z/', $page['texte']) === 1;
+            && self::estUnTexteDePage($page['texte']);
 
         if (! $reponse->ok() || ! $conforme) {
             throw $this->echec($pair);
@@ -47,13 +45,72 @@ final class ClientPair
         return $page['texte'];
     }
 
-    private function appeler(Bibliotheque $pair, string $chemin): Response
+    /**
+     * Lit plusieurs pages chez un pair, par lots de 50 (POST /lectures) : l'appel compte pour
+     * une seule requête dans son quota. Les adresses doivent déjà avoir été validées (F5).
+     * Une adresse refusée par le pair est hors contrat : c'est un échec.
+     *
+     * @param  list<string>  $adresses
+     * @return array<string, string> le texte de chaque page, par adresse
+     *
+     * @throws ErreurApi 502 ERR_PEER_UNREACHABLE ou 503 ERR_PEER_BUSY
+     */
+    public function lirePages(Bibliotheque $pair, array $adresses): array
     {
+        $textes = [];
+
+        foreach (array_chunk($adresses, 50) as $lot) {
+            $reponse = $this->appeler($pair, '/lectures', ['adresses' => $lot]);
+            $resultat = $reponse->json();
+
+            $conforme = is_array($resultat)
+                && array_keys($resultat) === ['bibliotheque', 'elements']
+                && $resultat['bibliotheque'] === $pair->identifiant
+                && is_array($resultat['elements'])
+                && count($resultat['elements']) === count($lot);
+
+            foreach ($conforme ? $resultat['elements'] : [] as $i => $element) {
+                $conforme = $conforme
+                    && is_array($element)
+                    && array_keys($element) === ['adresse', 'texte', 'erreurs']
+                    && $element['adresse'] === $lot[$i]
+                    && $element['erreurs'] === null
+                    && self::estUnTexteDePage($element['texte']);
+
+                if ($conforme) {
+                    $textes[$lot[$i]] = $element['texte'];
+                }
+            }
+
+            if (! $reponse->ok() || ! $conforme) {
+                throw $this->echec($pair);
+            }
+        }
+
+        $this->reussite($pair);
+
+        return $textes;
+    }
+
+    private static function estUnTexteDePage(mixed $texte): bool
+    {
+        return is_string($texte)
+            && strlen($texte) === Moteur::LONGUEUR_PAGE
+            && preg_match('/\A[a-z ,.]+\z/', $texte) === 1;
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $corps  null pour un GET, sinon le corps JSON d'un POST
+     */
+    private function appeler(Bibliotheque $pair, string $chemin, ?array $corps = null): Response
+    {
+        $url = rtrim($pair->url_actuelle, '/').'/api/v1'.$chemin;
+
         try {
-            $reponse = Http::acceptJson()
+            $client = Http::acceptJson()
                 ->timeout(config('bibliotheque.delai_pair_ms') / 1000)
-                ->connectTimeout(config('bibliotheque.delai_pair_ms') / 1000)
-                ->get(rtrim($pair->url_actuelle, '/').'/api/v1'.$chemin);
+                ->connectTimeout(config('bibliotheque.delai_pair_ms') / 1000);
+            $reponse = $corps === null ? $client->get($url) : $client->post($url, $corps);
         } catch (ConnectionException) {
             throw $this->echec($pair);
         }
