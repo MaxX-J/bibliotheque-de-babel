@@ -3,6 +3,7 @@
 namespace App\Reseau;
 
 use App\Bibliotheque\Validation;
+use App\Contrat\SchemaDuContrat;
 use App\Exceptions\ErreurApi;
 use App\Models\Bibliotheque;
 use Babel\Moteur\Moteur;
@@ -21,6 +22,38 @@ use Illuminate\Support\Facades\Http;
  */
 final class ClientPair
 {
+    public function __construct(private readonly SchemaDuContrat $contrat) {}
+
+    /**
+     * Lit chez un pair ce que ses membres ont publié (B3, B4) et vérifie la réponse contre un
+     * schéma du contrat. Rien n'est enregistré.
+     *
+     * @param  array<string, int>  $parametres
+     * @return array<string, mixed>|null null si le pair répond 404 (collection inconnue ou privée)
+     *
+     * @throws ErreurApi 502 ERR_PEER_UNREACHABLE ou 503 ERR_PEER_BUSY
+     */
+    public function decouvrir(Bibliotheque $pair, string $chemin, string $schema, array $parametres = []): ?array
+    {
+        $reponse = $this->appeler($pair, $chemin.($parametres === [] ? '' : '?'.http_build_query($parametres)));
+
+        if ($reponse->status() === 404 && $this->contrat->verifier(json_decode($reponse->body(), false), 'ReponseErreur') === []) {
+            $this->reussite($pair);
+
+            return null;
+        }
+
+        $donnees = json_decode($reponse->body(), false);
+
+        if (! $reponse->ok() || $this->contrat->verifier($donnees, $schema) !== []) {
+            throw $this->echec($pair);
+        }
+
+        $this->reussite($pair);
+
+        return $reponse->json();
+    }
+
     /**
      * Lit une page chez un pair (B1). L'adresse doit déjà avoir été validée (F5).
      *

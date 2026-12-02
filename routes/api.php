@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\App\AnnotationController;
+use App\Http\Controllers\App\BibliothequeController;
 use App\Http\Controllers\App\CollectionController;
 use App\Http\Controllers\App\CompteController;
 use App\Http\Controllers\App\InfosController;
@@ -50,6 +51,10 @@ Route::prefix('app')->group(function () {
         Route::get('/liens-courts/{slug}', [LienCourtController::class, 'show']);
         Route::post('/recherches', [RechercheAppController::class, 'chercher']);
         Route::get('/recherches-reseau/{identifiant}', [RechercheReseauController::class, 'etat']);
+        Route::get('/bibliotheques', [BibliothequeController::class, 'index']);
+        Route::get('/bibliotheques/{identifiant}/collections', [BibliothequeController::class, 'collections']);
+        Route::get('/bibliotheques/{identifiant}/collections/{id}', [BibliothequeController::class, 'collection']);
+        Route::get('/bibliotheques/{identifiant}/pages-populaires', [BibliothequeController::class, 'pagesPopulaires']);
     });
 
     // Actions sans compte : la limite de la porte réseau les protège (A10).
