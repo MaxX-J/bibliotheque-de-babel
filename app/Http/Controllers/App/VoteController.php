@@ -7,6 +7,7 @@ use App\Bibliotheque\Popularite;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\App\VoterRequest;
 use App\Http\Requetes\Pagination;
+use App\Http\Resources\VoteResource;
 use App\Models\Utilisateur;
 use App\Models\Vote;
 use Illuminate\Http\JsonResponse;
@@ -91,12 +92,7 @@ class VoteController extends Controller
             'lot' => $pagination->lot,
             'taille' => $pagination->taille,
             'total' => $requete->count(),
-            'elements' => $votes->map(fn (Vote $vote) => [
-                'bibliotheque' => $vote->adresse->bibliotheque->identifiant,
-                'adresse' => $vote->adresse->ecriture(),
-                'valeur' => $vote->valeur,
-                'cree_le' => $vote->cree_le->toIso8601String(),
-            ])->all(),
+            'elements' => VoteResource::collection($votes),
         ]);
     }
 }

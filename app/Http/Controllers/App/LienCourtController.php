@@ -9,7 +9,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\App\CreerLienCourtRequest;
 use App\Http\Requetes\Lecteur;
 use App\Http\Requetes\Pagination;
-use App\Http\Ressources\CollectionPubliqueRessource;
+use App\Http\Resources\CollectionPubliqueResource;
+use App\Http\Resources\LienCourtResource;
 use App\Models\Adresse;
 use App\Models\Bibliotheque;
 use App\Models\Collection;
@@ -81,7 +82,7 @@ class LienCourtController extends Controller
             $this->verification->verifier($adresse);
         }
 
-        return response()->json(self::versTableau($lien->refresh()), 201);
+        return (new LienCourtResource($lien->refresh()))->response()->setStatusCode(201);
     }
 
     /**
@@ -107,14 +108,14 @@ class LienCourtController extends Controller
                 throw $introuvable;
             }
 
-            $cible = ['type' => 'collection', 'collection' => CollectionPubliqueRessource::detail($collection)];
+            $cible = ['type' => 'collection', 'collection' => (new CollectionPubliqueResource($collection->load('pagesMontrees.adresse.bibliotheque')))->resolve()];
         } else {
             if ($lien->adresse->texte_banni_id !== null) {
                 throw $introuvable;
             }
 
             $valeur = $lien->adresse->valeur();
-            $cible = self::cibleAdresse($lien->adresse) + [
+            $cible = LienCourtResource::cibleAdresse($lien->adresse) + [
                 'adresse_a_ouvrir' => $valeur->estUnLivre()
                     ? "{$valeur}:1"
                     : (string) $valeur,
@@ -151,7 +152,7 @@ class LienCourtController extends Controller
             'lot' => $pagination->lot,
             'taille' => $pagination->taille,
             'total' => $requete->count(),
-            'elements' => $liens->map(self::versTableau(...))->all(),
+            'elements' => LienCourtResource::collection($liens),
         ]);
     }
 
@@ -253,35 +254,5 @@ class LienCourtController extends Controller
         } while (LienCourt::query()->where('slug', $slug)->exists());
 
         return $slug;
-    }
-
-    /**
-     * @return array{type: string, bibliotheque: string, adresse: string, niveau: string}
-     */
-    private static function cibleAdresse(Adresse $adresse): array
-    {
-        return [
-            'type' => 'adresse',
-            'bibliotheque' => $adresse->bibliotheque->identifiant,
-            'adresse' => $adresse->ecriture(),
-            'niveau' => $adresse->valeur()->niveau(),
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private static function versTableau(LienCourt $lien): array
-    {
-        return [
-            'slug' => $lien->slug,
-            'cible' => $lien->collection_id !== null
-                ? ['type' => 'collection', 'id' => (string) $lien->collection_id]
-                : self::cibleAdresse($lien->adresse),
-            'passage' => $lien->passage,
-            'visites' => $lien->visites,
-            'expire_le' => $lien->expire_le?->toIso8601String(),
-            'cree_le' => $lien->cree_le->toIso8601String(),
-        ];
     }
 }

@@ -10,6 +10,7 @@ use App\Http\Requests\App\CreerCollectionRequest;
 use App\Http\Requests\App\ModifierCollectionRequest;
 use App\Http\Requests\App\OrdonnerPagesRequest;
 use App\Http\Requetes\Pagination;
+use App\Http\Resources\CollectionResource;
 use App\Models\Adresse;
 use App\Models\Collection;
 use App\Models\CollectionPage;
@@ -49,7 +50,7 @@ class CollectionController extends Controller
             'lot' => $pagination->lot,
             'taille' => $pagination->taille,
             'total' => $requete->count(),
-            'elements' => $collections->map(fn (Collection $collection) => self::resume($collection, $collection->pages_count))->all(),
+            'elements' => CollectionResource::collection($collections),
         ]);
     }
 
@@ -66,7 +67,7 @@ class CollectionController extends Controller
             'est_publique' => $donnees['est_publique'] ?? false,
         ]);
 
-        return response()->json($this->detail($collection), 201);
+        return $this->detail($collection)->response()->setStatusCode(201);
     }
 
     /**
@@ -74,7 +75,7 @@ class CollectionController extends Controller
      */
     public function show(string $id): JsonResponse
     {
-        return response()->json($this->detail($this->trouver($id, 'view')));
+        return $this->detail($this->trouver($id, 'view'))->response();
     }
 
     /**
@@ -94,7 +95,7 @@ class CollectionController extends Controller
                 ->each(fn (CollectionPage $page) => $this->verification->verifier($page->adresse));
         }
 
-        return response()->json($this->detail($collection));
+        return $this->detail($collection)->response();
     }
 
     /**
@@ -131,7 +132,7 @@ class CollectionController extends Controller
             $this->verification->verifier($adresse);
         }
 
-        return response()->json($this->detail($collection));
+        return $this->detail($collection)->response();
     }
 
     /**
@@ -171,7 +172,7 @@ class CollectionController extends Controller
             }
         }
 
-        return response()->json($this->detail($collection));
+        return $this->detail($collection)->response();
     }
 
     /**
@@ -189,7 +190,7 @@ class CollectionController extends Controller
         array_splice($adresses, (int) $position - 1, 1);
         $this->remplacerPages($collection, $adresses);
 
-        return response()->json($this->detail($collection));
+        return $this->detail($collection)->response();
     }
 
     /**
@@ -240,37 +241,10 @@ class CollectionController extends Controller
     }
 
     /**
-     * @return array<string, mixed>
+     * La collection relue, avec ses pages dans l'ordre (vue de l'auteur).
      */
-    private static function resume(Collection $collection, int $nombrePages): array
+    private function detail(Collection $collection): CollectionResource
     {
-        return [
-            'id' => (string) $collection->id,
-            'nom' => $collection->nom,
-            'description' => $collection->description ?? '',
-            'est_publique' => $collection->est_publique,
-            'masquee' => $collection->masque_le !== null,
-            'nombre_pages' => $nombrePages,
-            'cree_le' => $collection->cree_le->toIso8601String(),
-            'maj_le' => $collection->maj_le->toIso8601String(),
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function detail(Collection $collection): array
-    {
-        $pages = $collection->pages()->with('adresse.bibliotheque')->get();
-
-        return self::resume($collection->refresh(), $pages->count()) + [
-            'pages' => $pages->map(fn (CollectionPage $page) => [
-                'position' => $page->position,
-                'bibliotheque' => $page->adresse->bibliotheque->identifiant,
-                'adresse' => $page->adresse->ecriture(),
-                'masquee' => $page->adresse->texte_banni_id !== null,
-                'a_convertir' => $page->a_convertir,
-            ])->all(),
-        ];
+        return new CollectionResource($collection->refresh()->load('pages.adresse.bibliotheque'));
     }
 }

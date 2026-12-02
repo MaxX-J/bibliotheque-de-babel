@@ -7,7 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\App\CreerAnnotationRequest;
 use App\Http\Requests\App\ModifierAnnotationRequest;
 use App\Http\Requetes\Pagination;
-use App\Http\Ressources\AnnotationRessource;
+use App\Http\Resources\AnnotationResource;
 use App\Models\Annotation;
 use App\Models\Utilisateur;
 use App\Moderation\VerificationTextesBannis;
@@ -45,7 +45,7 @@ class AnnotationController extends Controller
             'lot' => $pagination->lot,
             'taille' => $pagination->taille,
             'total' => $requete->count(),
-            'elements' => $annotations->map(fn (Annotation $annotation) => AnnotationRessource::versTableau($annotation, $request->user()))->all(),
+            'elements' => AnnotationResource::collection($annotations),
         ]);
     }
 
@@ -70,7 +70,7 @@ class AnnotationController extends Controller
             $this->verification->verifier($adresse);
         }
 
-        return response()->json($this->versTableau($annotation, $membre), 201);
+        return $this->ressource($annotation)->response()->setStatusCode(201);
     }
 
     /**
@@ -85,7 +85,7 @@ class AnnotationController extends Controller
             $this->verification->verifier($annotation->adresse);
         }
 
-        return response()->json($this->versTableau($annotation, $request->user()));
+        return $this->ressource($annotation)->response();
     }
 
     /**
@@ -108,11 +108,8 @@ class AnnotationController extends Controller
         return Annotation::query()->where('utilisateur_id', $request->user()->id);
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function versTableau(Annotation $annotation, Utilisateur $membre): array
+    private function ressource(Annotation $annotation): AnnotationResource
     {
-        return AnnotationRessource::versTableau($annotation->refresh()->load(['adresse.bibliotheque', 'utilisateur']), $membre);
+        return new AnnotationResource($annotation->refresh()->load(['adresse.bibliotheque', 'utilisateur']));
     }
 }

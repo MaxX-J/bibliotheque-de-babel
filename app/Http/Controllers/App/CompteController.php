@@ -8,6 +8,7 @@ use App\Http\Requests\App\ConnexionRequest;
 use App\Http\Requests\App\InscriptionRequest;
 use App\Http\Requests\App\ModifierCompteRequest;
 use App\Http\Requests\App\SupprimerCompteRequest;
+use App\Http\Resources\UtilisateurResource;
 use App\Models\Utilisateur;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -80,7 +81,7 @@ class CompteController extends Controller
      */
     public function moi(Request $request): JsonResponse
     {
-        return response()->json($request->user()->versProfil());
+        return (new UtilisateurResource($request->user()))->response();
     }
 
     /**
@@ -117,7 +118,7 @@ class CompteController extends Controller
 
         $utilisateur->save();
 
-        return response()->json($utilisateur->versProfil());
+        return (new UtilisateurResource($utilisateur))->response();
     }
 
     /**

@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\App\CreerSignalementRequest;
 use App\Http\Requetes\Lecteur;
 use App\Http\Requetes\Pagination;
+use App\Http\Resources\SignalementResource;
 use App\Models\Annotation;
 use App\Models\Collection;
 use App\Models\LienCourt;
@@ -35,7 +36,7 @@ class SignalementController extends Controller
             $existant = Signalement::query()->where('auteur_id', $auteur->id)->where($colonne)->first();
 
             if ($existant !== null) {
-                return response()->json(self::versTableau($existant));
+                return (new SignalementResource($existant))->response();
             }
         }
 
@@ -45,7 +46,7 @@ class SignalementController extends Controller
             'statut' => 'en_attente',
         ]);
 
-        return response()->json(self::versTableau($signalement->refresh()), 201);
+        return (new SignalementResource($signalement->refresh()))->response()->setStatusCode(201);
     }
 
     /**
@@ -67,7 +68,7 @@ class SignalementController extends Controller
             'lot' => $pagination->lot,
             'taille' => $pagination->taille,
             'total' => $requete->count(),
-            'elements' => $signalements->map(self::versTableau(...))->all(),
+            'elements' => SignalementResource::collection($signalements),
         ]);
     }
 
@@ -90,25 +91,5 @@ class SignalementController extends Controller
             'lien_court' => ['lien_court_id' => LienCourt::query()->where('slug', $id)->whereNull('masque_le')->value('id')
                 ?? throw $introuvable],
         };
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private static function versTableau(Signalement $signalement): array
-    {
-        $cible = match (true) {
-            $signalement->annotation_id !== null => ['type' => 'annotation', 'id' => (string) $signalement->annotation_id],
-            $signalement->collection_id !== null => ['type' => 'collection', 'id' => (string) $signalement->collection_id],
-            default => ['type' => 'lien_court', 'id' => LienCourt::query()->whereKey($signalement->lien_court_id)->value('slug')],
-        };
-
-        return [
-            'id' => (string) $signalement->id,
-            'cible' => $cible,
-            'motif' => $signalement->motif,
-            'statut' => $signalement->statut,
-            'cree_le' => $signalement->cree_le->toIso8601String(),
-        ];
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Http\Resources\UtilisateurResource;
 use Database\Factories\UtilisateurFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasName;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Support\Facades\Gate;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
@@ -41,22 +43,6 @@ class Utilisateur extends Authenticatable implements FilamentUser, HasName
     }
 
     /**
-     * Le membre tel que le décrit le contrat (schéma Utilisateur). Jamais le mot de passe.
-     *
-     * @return array{id: string, pseudo: string, email: string, role: string, cree_le: string}
-     */
-    public function versProfil(): array
-    {
-        return [
-            'id' => (string) $this->id,
-            'pseudo' => $this->pseudo,
-            'email' => $this->email,
-            'role' => $this->role,
-            'cree_le' => $this->cree_le->toIso8601String(),
-        ];
-    }
-
-    /**
      * Ouvre une session : un jeton d'API Sanctum, à envoyer dans Authorization: Bearer.
      *
      * @return array{jeton: string, type: string, utilisateur: array<string, string>}
@@ -68,7 +54,7 @@ class Utilisateur extends Authenticatable implements FilamentUser, HasName
         return [
             'jeton' => $this->createToken('application-web')->plainTextToken,
             'type' => 'Bearer',
-            'utilisateur' => $this->versProfil(),
+            'utilisateur' => (new UtilisateurResource($this))->resolve(),
         ];
     }
 
@@ -78,7 +64,7 @@ class Utilisateur extends Authenticatable implements FilamentUser, HasName
      */
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->estAdmin() && ! $this->estSuspendu();
+        return Gate::forUser($this)->allows('administrer');
     }
 
     public function getFilamentName(): string

@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\App\CreerMarquePageRequest;
 use App\Http\Requests\App\ModifierMarquePageRequest;
 use App\Http\Requetes\Pagination;
+use App\Http\Resources\MarquePageResource;
 use App\Models\Adresse;
 use App\Models\Bibliotheque;
 use App\Models\MarquePage;
@@ -66,7 +67,7 @@ class MarquePageController extends Controller
             'lot' => $pagination->lot,
             'taille' => $pagination->taille,
             'total' => $requete->count(),
-            'elements' => $marquePages->map(self::versTableau(...))->all(),
+            'elements' => MarquePageResource::collection($marquePages),
         ]);
     }
 
@@ -90,7 +91,7 @@ class MarquePageController extends Controller
             'titre' => $donnees['titre'] ?? null,
         ]);
 
-        return response()->json(self::versTableau($marquePage->load('adresse.bibliotheque')), 201);
+        return (new MarquePageResource($marquePage->load('adresse.bibliotheque')))->response()->setStatusCode(201);
     }
 
     /**
@@ -101,7 +102,7 @@ class MarquePageController extends Controller
         $marquePage = $request->marquePage();
         $marquePage->update(['titre' => $request->validated('titre')]);
 
-        return response()->json(self::versTableau($marquePage->load('adresse.bibliotheque')));
+        return (new MarquePageResource($marquePage->load('adresse.bibliotheque')))->response();
     }
 
     /**
@@ -122,20 +123,5 @@ class MarquePageController extends Controller
     private function mesMarquePages(Request $request): Builder
     {
         return MarquePage::query()->where('utilisateur_id', $request->user()->id);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private static function versTableau(MarquePage $marquePage): array
-    {
-        return [
-            'id' => (string) $marquePage->id,
-            'bibliotheque' => $marquePage->adresse->bibliotheque->identifiant,
-            'adresse' => $marquePage->adresse->ecriture(),
-            'titre' => $marquePage->titre,
-            'a_convertir' => $marquePage->a_convertir,
-            'cree_le' => $marquePage->cree_le->toIso8601String(),
-        ];
     }
 }
