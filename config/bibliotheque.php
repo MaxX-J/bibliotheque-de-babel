@@ -25,6 +25,12 @@ return [
     | toutes les 5 minutes, et il nous donne l'adresse des autres bibliothèques.
     | Le secret d'annonce prouve notre identifiant à l'annuaire, et ne sert qu'à lui.
     */
+    /*
+    | Fichier PEM des autorités de certification, si PHP n'en connaît aucune (Windows sans
+    | curl.cainfo) : scripts/exporter-certificats-windows.ps1 le crée dans storage/.
+    */
+    'certificats' => env('BABEL_CERTIFICATS') ?: null,
+
     'annuaire' => [
         'url' => rtrim((string) env('BABEL_ANNUAIRE', 'https://web-mmi2.iutbeziers.fr/~damien.marill/babel'), '/'),
         'secret' => env('BABEL_SECRET_ANNONCE') ?: null,
