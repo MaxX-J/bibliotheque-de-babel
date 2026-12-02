@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\App\AnnotationController;
 use App\Http\Controllers\App\CollectionController;
 use App\Http\Controllers\App\CompteController;
 use App\Http\Controllers\App\InfosController;
@@ -76,5 +77,11 @@ Route::prefix('app')->group(function () {
         Route::post('/moi/collections/{id}/pages', [CollectionController::class, 'ajouterPage']);
         Route::put('/moi/collections/{id}/pages', [CollectionController::class, 'ordonnerPages']);
         Route::delete('/moi/collections/{id}/pages/{position}', [CollectionController::class, 'retirerPage']);
+
+        // Annotations (M6).
+        Route::get('/moi/annotations', [AnnotationController::class, 'index']);
+        Route::post('/moi/annotations', [AnnotationController::class, 'store']);
+        Route::patch('/moi/annotations/{id}', [AnnotationController::class, 'update']);
+        Route::delete('/moi/annotations/{id}', [AnnotationController::class, 'destroy']);
     });
 });
