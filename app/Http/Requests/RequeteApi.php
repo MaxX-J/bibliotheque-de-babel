@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -17,7 +18,7 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 abstract class RequeteApi extends FormRequest
 {
-    public function authorize(): bool
+    public function authorize(): bool|Response
     {
         return true;
     }

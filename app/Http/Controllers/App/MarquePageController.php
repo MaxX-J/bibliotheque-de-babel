@@ -6,6 +6,8 @@ use App\Bibliotheque\PageDesignee;
 use App\Bibliotheque\Validation;
 use App\Exceptions\ErreurApi;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\App\CreerMarquePageRequest;
+use App\Http\Requests\App\ModifierMarquePageRequest;
 use App\Http\Requetes\Pagination;
 use App\Models\Adresse;
 use App\Models\Bibliotheque;
@@ -15,21 +17,13 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Les marque-pages d'un membre, toujours privés (M2, M3, M13, règle 7).
  */
 class MarquePageController extends Controller
 {
-    private const MESSAGES = [
-        'adresse.required' => 'L\'adresse est obligatoire.',
-        'adresse.string' => 'L\'adresse doit être une chaîne de caractères.',
-        'bibliotheque.string' => 'La bibliothèque doit être un identifiant.',
-        'titre.present' => 'Le titre est obligatoire (null pour le retirer).',
-        'titre.string' => 'Le titre doit être une chaîne de caractères ou null.',
-        'titre.max' => 'Le titre fait au plus 100 caractères.',
-    ];
-
     /**
      * GET /app/moi/marque-pages : du plus récent au plus ancien. Filtres : bibliotheque, et
      * livre (une adresse sans « :page », dans la bibliothèque filtrée, ou la locale).
@@ -79,13 +73,9 @@ class MarquePageController extends Controller
     /**
      * POST /app/moi/marque-pages : une page d'ici ou d'ailleurs, une seule fois par membre.
      */
-    public function store(Request $request): JsonResponse
+    public function store(CreerMarquePageRequest $request): JsonResponse
     {
-        $donnees = $request->validate([
-            'adresse' => ['required', 'string'],
-            'bibliotheque' => ['nullable', 'string'],
-            'titre' => ['nullable', 'string', 'max:100'],
-        ], self::MESSAGES);
+        $donnees = $request->validated();
 
         $adresse = PageDesignee::depuis($donnees['adresse'], $donnees['bibliotheque'] ?? null)->enregistrer();
         /** @var Utilisateur $membre */
@@ -106,15 +96,10 @@ class MarquePageController extends Controller
     /**
      * PATCH /app/moi/marque-pages/{id} : change le titre (null le retire).
      */
-    public function update(Request $request, string $id): JsonResponse
+    public function update(ModifierMarquePageRequest $request): JsonResponse
     {
-        $marquePage = $this->trouver($request, $id);
-
-        $donnees = $request->validate([
-            'titre' => ['present', 'nullable', 'string', 'max:100'],
-        ], self::MESSAGES);
-
-        $marquePage->update(['titre' => $donnees['titre']]);
+        $marquePage = $request->marquePage();
+        $marquePage->update(['titre' => $request->validated('titre')]);
 
         return response()->json(self::versTableau($marquePage->load('adresse.bibliotheque')));
     }
@@ -122,9 +107,11 @@ class MarquePageController extends Controller
     /**
      * DELETE /app/moi/marque-pages/{id}
      */
-    public function destroy(Request $request, string $id): Response
+    public function destroy(string $id): Response
     {
-        $this->trouver($request, $id)->delete();
+        $marquePage = MarquePage::trouverOuEchouer($id, 'Ce marque-page n\'existe pas.');
+        Gate::authorize('delete', $marquePage);
+        $marquePage->delete();
 
         return response()->noContent();
     }
@@ -135,16 +122,6 @@ class MarquePageController extends Controller
     private function mesMarquePages(Request $request): Builder
     {
         return MarquePage::query()->where('utilisateur_id', $request->user()->id);
-    }
-
-    /**
-     * Le marque-page d'un autre membre répond 404, comme un marque-page inexistant.
-     */
-    private function trouver(Request $request, string $id): MarquePage
-    {
-        $marquePage = ctype_digit($id) ? $this->mesMarquePages($request)->find($id) : null;
-
-        return $marquePage ?? throw ErreurApi::introuvable('id', 'Ce marque-page n\'existe pas.');
     }
 
     /**

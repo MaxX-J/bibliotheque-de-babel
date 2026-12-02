@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['utilisateur_id', 'adresse_id', 'titre', 'a_convertir'])]
 class MarquePage extends Model
 {
+    use Concerns\SeTrouveParIdentifiant;
+
     public const CREATED_AT = 'cree_le';
 
     public const UPDATED_AT = null;

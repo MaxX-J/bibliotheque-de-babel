@@ -3,7 +3,7 @@
 namespace App\Policies;
 
 /**
- * Droits sur un objet App\Models${m} : réservé à son auteur, voir PolitiqueDuProprietaire.
+ * Droits sur un objet App\Models\MarquePage : réservé à son auteur, voir PolitiqueDuProprietaire.
  * Laravel trouve cette Policy tout seul, par son nom.
  */
 class MarquePagePolicy extends PolitiqueDuProprietaire

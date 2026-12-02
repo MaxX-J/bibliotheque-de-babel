@@ -5,10 +5,10 @@ namespace App\Http\Controllers\Reseau;
 use App\Bibliotheque\Validation;
 use App\Exceptions\ErreurApi;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Reseau\LecturesRequest;
 use App\Models\Bibliotheque;
 use Babel\Moteur\Moteur;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 /**
  * Lire des pages pour les autres bibliothèques (F1, B1). Une page est toujours lisible,
@@ -36,18 +36,10 @@ class PageController extends Controller
      * POST /lectures : jusqu'à 50 pages en un appel, dans l'ordre de la demande. Une adresse
      * refusée reçoit ses erreurs à sa place, sans empêcher les autres (statut 200).
      */
-    public function lectures(Request $request): JsonResponse
+    public function lectures(LecturesRequest $request): JsonResponse
     {
-        $request->validate([
-            'adresses' => ['required', 'array', 'list', 'min:1', 'max:50'],
-            'adresses.*' => ['string'],
-        ], [
-            'adresses.*' => 'Il faut une liste de 1 à 50 adresses.',
-            'adresses.*.string' => 'Chaque adresse doit être une chaîne de caractères.',
-        ]);
-
         $elements = [];
-        foreach ($request->input('adresses') as $adresse) {
+        foreach ($request->validated('adresses') as $adresse) {
             try {
                 Validation::exigerPage($adresse);
                 $elements[] = ['adresse' => $adresse, 'texte' => $this->moteur->lire($adresse), 'erreurs' => null];

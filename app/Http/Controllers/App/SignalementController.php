@@ -4,6 +4,7 @@ namespace App\Http\Controllers\App;
 
 use App\Exceptions\ErreurApi;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\App\CreerSignalementRequest;
 use App\Http\Requetes\Lecteur;
 use App\Http\Requetes\Pagination;
 use App\Models\Annotation;
@@ -19,32 +20,14 @@ use Illuminate\Http\Request;
  */
 class SignalementController extends Controller
 {
-    private const MESSAGES = [
-        'cible.required' => 'La cible est obligatoire.',
-        'cible.array' => 'La cible doit être un objet { type, id }.',
-        'cible.type.required' => 'Le type de cible est obligatoire.',
-        'cible.type.in' => 'Le type de cible doit être annotation, collection ou lien_court.',
-        'cible.id.required' => 'L\'identifiant de la cible est obligatoire.',
-        'cible.id.string' => 'L\'identifiant de la cible doit être une chaîne.',
-        'motif.required' => 'Le motif est obligatoire.',
-        'motif.string' => 'Le motif doit être une chaîne de caractères.',
-        'motif.max' => 'Le motif fait au plus 500 caractères.',
-    ];
-
     /**
      * POST /app/signalements : ouvert aux visiteurs. Un membre qui signale deux fois le même
      * contenu reçoit son signalement existant (200), pas un doublon.
      */
-    public function store(Request $request): JsonResponse
+    public function store(CreerSignalementRequest $request): JsonResponse
     {
         $auteur = Lecteur::depuis($request);
-
-        $donnees = $request->validate([
-            'cible' => ['required', 'array'],
-            'cible.type' => ['required', 'string', 'in:annotation,collection,lien_court'],
-            'cible.id' => ['required', 'string'],
-            'motif' => ['required', 'string', 'max:500'],
-        ], self::MESSAGES);
+        $donnees = $request->validated();
 
         $colonne = self::cible($donnees['cible']['type'], $donnees['cible']['id']);
 

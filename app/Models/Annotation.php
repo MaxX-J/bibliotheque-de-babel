@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['utilisateur_id', 'adresse_id', 'contenu', 'est_publique', 'masque_le', 'a_convertir'])]
 class Annotation extends Model
 {
+    use Concerns\SeTrouveParIdentifiant;
+
     public const CREATED_AT = 'cree_le';
 
     public const UPDATED_AT = 'maj_le';

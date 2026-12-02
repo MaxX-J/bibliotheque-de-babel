@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\Bibliotheque\PageDesignee;
 use App\Bibliotheque\Popularite;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\App\VoterRequest;
 use App\Http\Requetes\Pagination;
 use App\Models\Utilisateur;
 use App\Models\Vote;
@@ -19,14 +20,10 @@ class VoteController extends Controller
     /**
      * PUT /app/pages/{adresse}/vote : enregistre ou remplace le vote.
      */
-    public function voter(Request $request, string $adresse): JsonResponse
+    public function voter(VoterRequest $request, string $adresse): JsonResponse
     {
-        $page = PageDesignee::depuis($adresse, $request->query('bibliotheque'));
-
-        $donnees = $request->validate(
-            ['valeur' => ['required', 'integer:strict', 'in:1,-1']],
-            ['valeur' => 'La valeur du vote doit être 1 (pour) ou -1 (contre).'],
-        );
+        $page = $request->page();
+        $donnees = $request->validated();
 
         $enregistree = $page->enregistrer();
 

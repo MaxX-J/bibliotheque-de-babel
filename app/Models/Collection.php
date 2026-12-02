@@ -14,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['utilisateur_id', 'nom', 'description', 'est_publique', 'masque_le'])]
 class Collection extends Model
 {
+    use Concerns\SeTrouveParIdentifiant;
+
     public const CREATED_AT = 'cree_le';
 
     public const UPDATED_AT = 'maj_le';

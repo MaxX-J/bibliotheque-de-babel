@@ -6,6 +6,7 @@ use App\Bibliotheque\PageDesignee;
 use App\Bibliotheque\Validation;
 use App\Exceptions\ErreurApi;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\App\CreerLienCourtRequest;
 use App\Http\Requetes\Lecteur;
 use App\Http\Requetes\Pagination;
 use App\Http\Ressources\CollectionPubliqueRessource;
@@ -21,6 +22,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 /**
@@ -29,21 +31,6 @@ use Illuminate\Support\Str;
  */
 class LienCourtController extends Controller
 {
-    private const MESSAGES = [
-        'cible.required' => 'La cible est obligatoire.',
-        'cible.array' => 'La cible doit être un objet { type, … }.',
-        'cible.type.required' => 'Le type de cible est obligatoire.',
-        'cible.type.in' => 'Le type de cible doit être adresse ou collection.',
-        'cible.adresse.required' => 'L\'adresse de la cible est obligatoire.',
-        'cible.adresse.string' => 'L\'adresse doit être une chaîne de caractères.',
-        'cible.bibliotheque.string' => 'La bibliothèque doit être un identifiant.',
-        'cible.id.required' => 'L\'identifiant de la collection est obligatoire.',
-        'cible.id.string' => 'L\'identifiant de la collection doit être une chaîne.',
-        'passage.string' => 'Le passage doit être une chaîne de caractères ou null.',
-        'passage.max' => 'Le passage fait au plus 3 200 caractères.',
-        'expire_le.string' => 'expire_le doit être une date ISO 8601 ou null.',
-    ];
-
     private const DATE_ISO = '/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})\z/';
 
     public function __construct(
@@ -55,19 +42,10 @@ class LienCourtController extends Controller
     /**
      * POST /app/liens-courts
      */
-    public function store(Request $request): JsonResponse
+    public function store(CreerLienCourtRequest $request): JsonResponse
     {
         $auteur = Lecteur::depuis($request);
-
-        $donnees = $request->validate([
-            'cible' => ['required', 'array'],
-            'cible.type' => ['required', 'string', 'in:adresse,collection'],
-            'cible.adresse' => ['required_if:cible.type,adresse', 'string'],
-            'cible.bibliotheque' => ['nullable', 'string'],
-            'cible.id' => ['required_if:cible.type,collection', 'string'],
-            'passage' => ['nullable', 'string', 'max:3200'],
-            'expire_le' => ['nullable', 'string'],
-        ], self::MESSAGES);
+        $donnees = $request->validated();
 
         $expireLe = self::expiration($request->has('expire_le') ? $donnees['expire_le'] : null, $auteur);
         $passage = $donnees['passage'] ?? null;
@@ -180,11 +158,13 @@ class LienCourtController extends Controller
     /**
      * DELETE /app/moi/liens-courts/{slug} : ses signalements partent avec lui (règle 13).
      */
-    public function destroy(Request $request, string $slug): Response
+    public function destroy(string $slug): Response
     {
-        $lien = LienCourt::query()->where('utilisateur_id', $request->user()->id)->where('slug', $slug)->first()
+        $lien = LienCourt::query()->where('slug', $slug)->first()
             ?? throw ErreurApi::introuvable('slug', 'Ce lien n\'existe pas.');
 
+        // Le lien d'un autre membre, ou d'un visiteur, répond 404 (LienCourtPolicy).
+        Gate::authorize('delete', $lien);
         $lien->delete();
 
         return response()->noContent();

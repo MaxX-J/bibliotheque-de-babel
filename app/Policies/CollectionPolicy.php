@@ -3,7 +3,7 @@
 namespace App\Policies;
 
 /**
- * Droits sur un objet App\Models${m} : réservé à son auteur, voir PolitiqueDuProprietaire.
+ * Droits sur un objet App\Models\Collection : réservé à son auteur, voir PolitiqueDuProprietaire.
  * Laravel trouve cette Policy tout seul, par son nom.
  */
 class CollectionPolicy extends PolitiqueDuProprietaire
