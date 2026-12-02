@@ -18,6 +18,7 @@ use App\Models\Utilisateur;
 use App\Moderation\TextesBannis;
 use Babel\Moteur\Moteur;
 use Filament\Actions\Testing\TestAction;
+use Filament\Auth\Pages\Login;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -61,6 +62,24 @@ class BackOfficeTest extends TestCase
         foreach (['/admin', '/admin/utilisateurs', '/admin/signalements', '/admin/textes-bannis', '/admin/bibliotheques', '/admin/reglages'] as $page) {
             $this->get($page)->assertOk();
         }
+    }
+
+    public function test_se_connecter_au_back_office_note_la_derniere_connexion(): void
+    {
+        $admin = Utilisateur::factory()->admin()->create(['email' => 'admin@exemple.test', 'mot_de_passe_hache' => 'un-long-secret']);
+
+        Livewire::test(Login::class)
+            ->fillForm(['email' => 'admin@exemple.test', 'password' => 'un-long-secret'])
+            ->call('authenticate')
+            ->assertHasNoErrors();
+
+        $this->assertAuthenticatedAs($admin);
+        $this->assertNotNull($admin->fresh()->derniere_connexion_le);
+    }
+
+    public function test_le_back_office_est_en_francais(): void
+    {
+        $this->actingAs($this->admin)->get('/admin')->assertOk()->assertSee('Tableau de bord');
     }
 
     public function test_un_membre_ou_un_admin_suspendu_n_entre_pas(): void
