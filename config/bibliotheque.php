@@ -14,10 +14,22 @@ return [
     'application_web' => env('BIBLIOTHEQUE_APPLICATION_WEB') ?: null,
 
     /*
-    | Le jeton réseau, remis par la plateforme, le même pour toutes les bibliothèques.
-    | Il ouvre la seule route GET /textes-bannis. Jamais en base, jamais dans un journal.
+    | Le jeton réseau, remis par l'annuaire, le même pour toutes les bibliothèques.
+    | Il ouvre GET /textes-bannis, chez nous comme chez les pairs. Jamais en base, jamais
+    | dans un journal, jamais dans git.
     */
-    'jeton_reseau' => env('BIBLIOTHEQUE_JETON_RESEAU') ?: null,
+    'jeton_reseau' => env('BABEL_JETON_RESEAU') ?: null,
+
+    /*
+    | L'annuaire du réseau (documentation-annuaire.md) : on s'y annonce au démarrage puis
+    | toutes les 5 minutes, et il nous donne l'adresse des autres bibliothèques.
+    | Le secret d'annonce prouve notre identifiant à l'annuaire, et ne sert qu'à lui.
+    */
+    'annuaire' => [
+        'url' => rtrim((string) env('BABEL_ANNUAIRE', 'https://web-mmi2.iutbeziers.fr/~damien.marill/babel'), '/'),
+        'secret' => env('BABEL_SECRET_ANNONCE') ?: null,
+        'delai_s' => 10,
+    ],
 
     /*
     | Nombre de requêtes acceptées par minute et par adresse IP sur la porte réseau (A10).
