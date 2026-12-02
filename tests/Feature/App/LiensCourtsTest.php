@@ -210,9 +210,13 @@ class LiensCourtsTest extends TestCase
     public function test_un_lien_inconnu_masque_ou_expire(): void
     {
         $slug = $this->creer($this->versPage())->json('slug');
+        // Un slug fixe avec minuscules et majuscules : un slug tiré au hasard peut n'avoir
+        // aucune minuscule, et rester le même une fois en majuscules.
+        LienCourt::query()->where('slug', $slug)->update(['slug' => $slug = 'AbCdEfG']);
 
         $this->getJson('/api/v1/app/liens-courts/inconnu')->assertNotFound()->assertJsonPath('erreurs.0.champ', 'slug');
-        $this->getJson('/api/v1/app/liens-courts/'.strtoupper($slug))->assertNotFound();
+        $this->getJson('/api/v1/app/liens-courts/ABCDEFG')->assertNotFound();
+        $this->getJson('/api/v1/app/liens-courts/AbCdEfG')->assertOk();
 
         $this->travel(31)->days();
         $reponse = $this->getJson("/api/v1/app/liens-courts/{$slug}")->assertStatus(410);
