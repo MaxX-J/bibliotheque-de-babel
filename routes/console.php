@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\ConvertirAdressesImportees;
 use App\Jobs\ReverifierPublications;
 use Illuminate\Support\Facades\Schedule;
 
@@ -12,3 +13,6 @@ Schedule::command('bibliotheque:relever-textes-bannis')->everyFifteenMinutes()->
 
 // Revoir les pages publiées qu'un pair n'avait pas pu nous montrer (livrable 3, étape 2).
 Schedule::job(new ReverifierPublications)->hourly();
+
+// Retenter la conversion des adresses importées dont l'origine ne répondait pas (M12).
+Schedule::job(new ConvertirAdressesImportees)->hourly();

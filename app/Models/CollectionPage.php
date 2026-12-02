@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Une page à une position d'une collection. Clé (collection_id, position) : une même page
  * peut revenir deux fois (règle 8).
  */
-#[Fillable(['collection_id', 'position', 'adresse_id'])]
+#[Fillable(['collection_id', 'position', 'adresse_id', 'a_convertir'])]
 class CollectionPage extends Model
 {
     public $timestamps = false;
@@ -19,9 +19,12 @@ class CollectionPage extends Model
 
     protected $primaryKey = null;
 
+    /** @var array<string, mixed> */
+    protected $attributes = ['a_convertir' => false];
+
     protected function casts(): array
     {
-        return ['position' => 'integer'];
+        return ['position' => 'integer', 'a_convertir' => 'boolean'];
     }
 
     /** @return BelongsTo<Collection, $this> */

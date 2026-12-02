@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Un marque-page, toujours privé (M2, M3, M13, règle 7).
  */
-#[Fillable(['utilisateur_id', 'adresse_id', 'titre'])]
+#[Fillable(['utilisateur_id', 'adresse_id', 'titre', 'a_convertir'])]
 class MarquePage extends Model
 {
     public const CREATED_AT = 'cree_le';
@@ -17,6 +17,14 @@ class MarquePage extends Model
     public const UPDATED_AT = null;
 
     protected $table = 'marque_pages';
+
+    /** @var array<string, mixed> */
+    protected $attributes = ['a_convertir' => false];
+
+    protected function casts(): array
+    {
+        return ['a_convertir' => 'boolean'];
+    }
 
     /** @return BelongsTo<Utilisateur, $this> */
     public function utilisateur(): BelongsTo

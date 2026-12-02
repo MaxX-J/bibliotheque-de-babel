@@ -7,6 +7,7 @@ use App\Http\Controllers\App\InfosController;
 use App\Http\Controllers\App\LectureController;
 use App\Http\Controllers\App\LienCourtController;
 use App\Http\Controllers\App\MarquePageController;
+use App\Http\Controllers\App\MigrationCompteController;
 use App\Http\Controllers\App\RechercheController as RechercheAppController;
 use App\Http\Controllers\App\RechercheReseauController;
 use App\Http\Controllers\App\SignalementController;
@@ -101,6 +102,11 @@ Route::prefix('app')->group(function () {
         Route::get('/moi/recherches', [RechercheAppController::class, 'historique']);
         Route::delete('/moi/recherches', [RechercheAppController::class, 'vider']);
         Route::delete('/moi/recherches/{id}', [RechercheAppController::class, 'effacer']);
+
+        // Migration du compte (M11, M12).
+        Route::get('/moi/export', [MigrationCompteController::class, 'exporter']);
+        Route::post('/moi/import', [MigrationCompteController::class, 'importer']);
+        Route::get('/moi/import', [MigrationCompteController::class, 'etat']);
 
         // Annotations (M6).
         Route::get('/moi/annotations', [AnnotationController::class, 'index']);

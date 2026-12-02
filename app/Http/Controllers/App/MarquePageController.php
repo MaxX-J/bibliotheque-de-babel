@@ -157,8 +157,7 @@ class MarquePageController extends Controller
             'bibliotheque' => $marquePage->adresse->bibliotheque->identifiant,
             'adresse' => $marquePage->adresse->ecriture(),
             'titre' => $marquePage->titre,
-            // Renseigné par l'import d'un compte (M12), qui n'existe pas encore.
-            'a_convertir' => false,
+            'a_convertir' => $marquePage->a_convertir,
             'cree_le' => $marquePage->cree_le->toIso8601String(),
         ];
     }

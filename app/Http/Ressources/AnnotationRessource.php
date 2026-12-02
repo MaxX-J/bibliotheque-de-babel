@@ -25,9 +25,8 @@ final class AnnotationRessource
             'contenu' => $annotation->contenu,
             'est_publique' => $annotation->est_publique,
             'masquee' => $annotation->masque_le !== null || $annotation->adresse->texte_banni_id !== null,
-            // Vrai pour une adresse importée qui désigne encore l'ancienne bibliothèque (M12) :
-            // renseigné par l'import d'un compte, qui n'existe pas encore.
-            'a_convertir' => false,
+            // Vrai pour une adresse importée qui désigne encore l'ancienne bibliothèque (M12).
+            'a_convertir' => $annotation->a_convertir,
             'auteur' => ['pseudo' => $annotation->utilisateur->pseudo],
             'est_a_moi' => $lecteur !== null && $annotation->utilisateur_id === $lecteur->id,
             'cree_le' => $annotation->cree_le->toIso8601String(),

@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Une annotation d'un membre sur une page, publique ou privée, 2 000 caractères au plus (M6, V14, règle 9).
  */
-#[Fillable(['utilisateur_id', 'adresse_id', 'contenu', 'est_publique', 'masque_le'])]
+#[Fillable(['utilisateur_id', 'adresse_id', 'contenu', 'est_publique', 'masque_le', 'a_convertir'])]
 class Annotation extends Model
 {
     public const CREATED_AT = 'cree_le';
@@ -18,9 +18,12 @@ class Annotation extends Model
 
     protected $table = 'annotations';
 
+    /** @var array<string, mixed> */
+    protected $attributes = ['a_convertir' => false];
+
     protected function casts(): array
     {
-        return ['est_publique' => 'boolean', 'masque_le' => 'datetime'];
+        return ['est_publique' => 'boolean', 'masque_le' => 'datetime', 'a_convertir' => 'boolean'];
     }
 
     /** @return BelongsTo<Utilisateur, $this> */

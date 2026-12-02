@@ -253,16 +253,24 @@ class CollectionController extends Controller
 
     /**
      * Réécrit les pages de la collection, positions renumérotées à partir de 1, sans trou.
-     * Réécrire évite de violer la clé (collection_id, position) en décalant les lignes.
+     * Réécrire évite de violer la clé (collection_id, position) en décalant les lignes. Une
+     * adresse importée en attente de conversion (M12) le reste.
      *
      * @param  list<int>  $adresses
      */
     private function remplacerPages(Collection $collection, array $adresses): void
     {
         DB::transaction(function () use ($collection, $adresses) {
+            $enAttente = CollectionPage::query()->where('collection_id', $collection->id)->where('a_convertir', true)->pluck('adresse_id')->all();
+
             CollectionPage::query()->where('collection_id', $collection->id)->delete();
             CollectionPage::query()->insert(array_map(
-                fn (int $adresse, int $i) => ['collection_id' => $collection->id, 'position' => $i + 1, 'adresse_id' => $adresse],
+                fn (int $adresse, int $i) => [
+                    'collection_id' => $collection->id,
+                    'position' => $i + 1,
+                    'adresse_id' => $adresse,
+                    'a_convertir' => in_array($adresse, $enAttente, true),
+                ],
                 $adresses,
                 array_keys($adresses),
             ));
@@ -300,8 +308,7 @@ class CollectionController extends Controller
                 'bibliotheque' => $page->adresse->bibliotheque->identifiant,
                 'adresse' => $page->adresse->ecriture(),
                 'masquee' => $page->adresse->texte_banni_id !== null,
-                // Renseigné par l'import d'un compte (M12), qui n'existe pas encore.
-                'a_convertir' => false,
+                'a_convertir' => $page->a_convertir,
             ])->all(),
         ];
     }

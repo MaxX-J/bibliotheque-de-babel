@@ -1,0 +1,177 @@
+<?php
+
+namespace App\Migration;
+
+use App\Bibliotheque\Validation;
+use App\Contrat\SchemaDuContrat;
+use App\Exceptions\ErreurApi;
+use App\Jobs\ConvertirAdressesImportees;
+use App\Models\Adresse;
+use App\Models\Bibliotheque;
+use App\Models\Collection;
+use App\Models\CollectionPage;
+use App\Models\MarquePage;
+use App\Models\Utilisateur;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Importer le fichier d'export d'une autre bibliothèque (M12, règle 20, livrable 4 « La
+ * migration d'un compte »). Le fichier est vérifié en entier avant tout ; seuls les
+ * marque-pages, les collections et les annotations sont recréés, privés. Chaque adresse qui
+ * désigne une autre bibliothèque garde son origine et sera convertie en tâche de fond.
+ */
+final class ImportCompte
+{
+    public const TAILLE_MAX = 10 * 1024 * 1024;
+
+    public function __construct(private readonly SchemaDuContrat $contrat) {}
+
+    /**
+     * @return array{importes: array{marque_pages: int, collections: int, annotations: int}, fusionnes: int, a_convertir: int}
+     *
+     * @throws ErreurApi 422 ERR_INVALID_IMPORT, une erreur par problème, rien n'est importé
+     */
+    public function importer(Utilisateur $membre, string $brut): array
+    {
+        $fichier = $this->verifier($brut);
+        $bilan = ['importes' => ['marque_pages' => 0, 'collections' => 0, 'annotations' => 0], 'fusionnes' => 0, 'a_convertir' => 0];
+
+        DB::transaction(function () use ($membre, $fichier, &$bilan) {
+            foreach ($fichier->marque_pages as $importe) {
+                [$adresse, $aConvertir] = $this->adresse($importe->bibliotheque, $importe->adresse);
+                $existant = MarquePage::query()->where('utilisateur_id', $membre->id)->where('adresse_id', $adresse->id)->first();
+
+                // Deux marque-pages sur la même page sont fusionnés (règle 20).
+                if ($existant !== null) {
+                    $bilan['fusionnes']++;
+                    if ($existant->titre === null && $importe->titre !== null) {
+                        $existant->update(['titre' => mb_substr($importe->titre, 0, 120)]);
+                    }
+
+                    continue;
+                }
+
+                $marquePage = new MarquePage([
+                    'utilisateur_id' => $membre->id,
+                    'adresse_id' => $adresse->id,
+                    'titre' => $importe->titre !== null ? mb_substr($importe->titre, 0, 120) : null,
+                    'a_convertir' => $aConvertir,
+                ]);
+                $marquePage->forceFill(['cree_le' => Carbon::parse($importe->cree_le)])->save();
+                $bilan['importes']['marque_pages']++;
+                $bilan['a_convertir'] += (int) $aConvertir;
+            }
+
+            foreach ($fichier->collections as $importee) {
+                $collection = new Collection([
+                    'utilisateur_id' => $membre->id,
+                    'nom' => mb_substr($importee->nom, 0, 120),
+                    'description' => $importee->description !== '' ? $importee->description : null,
+                    'est_publique' => false,
+                ]);
+                $collection->forceFill(['cree_le' => Carbon::parse($importee->cree_le)])->save();
+                $bilan['importes']['collections']++;
+
+                $pages = $importee->pages;
+                usort($pages, fn ($a, $b) => $a->position <=> $b->position);
+
+                foreach (array_values($pages) as $i => $page) {
+                    [$adresse, $aConvertir] = $this->adresse($page->bibliotheque, $page->adresse);
+                    CollectionPage::query()->create([
+                        'collection_id' => $collection->id,
+                        'position' => $i + 1,
+                        'adresse_id' => $adresse->id,
+                        'a_convertir' => $aConvertir,
+                    ]);
+                    $bilan['a_convertir'] += (int) $aConvertir;
+                }
+            }
+
+            foreach ($fichier->annotations as $importee) {
+                [$adresse, $aConvertir] = $this->adresse($importee->bibliotheque, $importee->adresse);
+                $membre->annotations()->make([
+                    'adresse_id' => $adresse->id,
+                    'contenu' => $importee->contenu,
+                    'est_publique' => false,
+                    'a_convertir' => $aConvertir,
+                ])->forceFill(['cree_le' => Carbon::parse($importee->cree_le), 'maj_le' => Carbon::parse($importee->maj_le)])->save();
+                $bilan['importes']['annotations']++;
+                $bilan['a_convertir'] += (int) $aConvertir;
+            }
+        });
+
+        if ($bilan['a_convertir'] > 0) {
+            ConvertirAdressesImportees::dispatch($membre->id);
+        }
+
+        return $bilan;
+    }
+
+    /**
+     * Le fichier entier : taille, JSON, schéma ExportCompte du contrat, puis chaque adresse
+     * importée contrôlée par valider (F5), qui connaît le dernier hexagone.
+     */
+    private function verifier(string $brut): object
+    {
+        $refus = fn (array $erreurs) => new ErreurApi(array_map(
+            fn (array $e) => ['code' => 'ERR_INVALID_IMPORT', 'champ' => $e['champ'], 'message' => $e['message']],
+            $erreurs,
+        ), 422);
+
+        if (strlen($brut) > self::TAILLE_MAX) {
+            throw $refus([['champ' => null, 'message' => 'Le fichier dépasse 10 Mo.']]);
+        }
+
+        try {
+            $fichier = json_decode($brut, false, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            throw $refus([['champ' => null, 'message' => 'Le fichier n\'est pas du JSON valide.']]);
+        }
+
+        $erreurs = $this->contrat->verifier($fichier, 'ExportCompte');
+
+        if ($erreurs === []) {
+            $aVerifier = [];
+            foreach ($fichier->marque_pages as $i => $m) {
+                $aVerifier["marque_pages[{$i}].adresse"] = $m->adresse;
+            }
+            foreach ($fichier->collections as $i => $c) {
+                foreach ($c->pages as $j => $p) {
+                    $aVerifier["collections[{$i}].pages[{$j}].adresse"] = $p->adresse;
+                }
+            }
+            foreach ($fichier->annotations as $i => $a) {
+                $aVerifier["annotations[{$i}].adresse"] = $a->adresse;
+            }
+
+            foreach ($aVerifier as $champ => $adresse) {
+                if (! Validation::valider($adresse)->estValide()) {
+                    $erreurs[] = ['champ' => $champ, 'message' => 'Cette adresse n\'existe pas dans la bibliothèque.'];
+                }
+            }
+        }
+
+        if ($erreurs !== []) {
+            throw $refus(array_slice($erreurs, 0, 20));
+        }
+
+        return $fichier;
+    }
+
+    /**
+     * L'adresse enregistrée dans sa bibliothèque d'origine. Une bibliothèque inconnue (fermée,
+     * ou pas encore vue dans l'annuaire) est notée sans URL : l'annuaire la complétera.
+     *
+     * @return array{Adresse, bool} l'adresse, et si elle est à convertir
+     */
+    private function adresse(string $identifiant, string $ecriture): array
+    {
+        $bibliotheque = Bibliotheque::query()->firstOrCreate(
+            ['identifiant' => $identifiant],
+            ['nom' => $identifiant, 'url_actuelle' => '', 'est_locale' => false, 'etat' => 'inconnu'],
+        );
+
+        return [Adresse::enregistrer($bibliotheque, Validation::valider($ecriture)->adresse), ! $bibliotheque->est_locale];
+    }
+}
