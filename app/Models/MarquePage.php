@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Un marque-page, toujours privé (M2, M3, M13, règle 7).
+ *
+ * @property bool $a_convertir
  */
 #[Fillable(['utilisateur_id', 'adresse_id', 'titre', 'a_convertir'])]
 class MarquePage extends Model

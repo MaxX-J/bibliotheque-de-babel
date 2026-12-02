@@ -117,7 +117,7 @@ class CollectionController extends Controller
         $collection = $request->collection();
         $donnees = $request->validated();
 
-        $adresses = $collection->pages()->pluck('adresse_id')->all();
+        $adresses = $collection->pages()->pluck('adresse_id')->map(fn ($id): int => (int) $id)->all();
         $position = $donnees['position'] ?? count($adresses) + 1;
 
         if ($position > count($adresses) + 1) {
@@ -181,7 +181,7 @@ class CollectionController extends Controller
     public function retirerPage(string $id, string $position): JsonResponse
     {
         $collection = $this->trouver($id, 'update');
-        $adresses = $collection->pages()->pluck('adresse_id')->all();
+        $adresses = $collection->pages()->pluck('adresse_id')->map(fn ($id): int => (int) $id)->all();
 
         if (! ctype_digit($position) || (int) $position < 1 || (int) $position > count($adresses)) {
             throw ErreurApi::introuvable('position', 'Il n\'y a pas de page à cette position.');
@@ -218,7 +218,7 @@ class CollectionController extends Controller
      * Réécrire évite de violer la clé (collection_id, position) en décalant les lignes. Une
      * adresse importée en attente de conversion (M12) le reste.
      *
-     * @param  list<int>  $adresses
+     * @param  array<int, int>  $adresses  dans l'ordre voulu
      */
     private function remplacerPages(Collection $collection, array $adresses): void
     {
@@ -233,8 +233,8 @@ class CollectionController extends Controller
                     'adresse_id' => $adresse,
                     'a_convertir' => in_array($adresse, $enAttente, true),
                 ],
-                $adresses,
-                array_keys($adresses),
+                array_values($adresses),
+                array_keys(array_values($adresses)),
             ));
             $collection->touch();
         });

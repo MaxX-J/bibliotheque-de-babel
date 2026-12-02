@@ -90,6 +90,7 @@ class SignalementController extends Controller
                 : null) ?? throw $introuvable],
             'lien_court' => ['lien_court_id' => LienCourt::query()->where('slug', $id)->whereNull('masque_le')->value('id')
                 ?? throw $introuvable],
+            default => throw $introuvable,
         };
     }
 }

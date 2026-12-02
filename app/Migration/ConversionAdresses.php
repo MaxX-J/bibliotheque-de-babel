@@ -115,7 +115,7 @@ final class ConversionAdresses
     }
 
     /**
-     * @return list<int>
+     * @return array<int, int>
      */
     private static function aConvertir(?int $utilisateurId): array
     {
@@ -127,12 +127,12 @@ final class ConversionAdresses
             ->merge(CollectionPage::query()->where('a_convertir', true)
                 ->when($utilisateurId !== null, fn ($q) => $q->whereIn('collection_id', fn ($c) => $c->select('id')->from('collections')->where('utilisateur_id', $utilisateurId)))
                 ->pluck('adresse_id'))
-            ->unique()->values()->all();
+            ->map(fn ($id): int => (int) $id)->unique()->values()->all();
     }
 
     /**
-     * @param  list<int>  $adresses
-     * @return list<int>
+     * @param  array<int, int>  $adresses
+     * @return array<int, int>
      */
     private static function membresConcernes(array $adresses): array
     {
@@ -140,7 +140,7 @@ final class ConversionAdresses
             ->merge(MarquePage::query()->whereIn('adresse_id', $adresses)->pluck('utilisateur_id'))
             ->merge(Annotation::query()->whereIn('adresse_id', $adresses)->pluck('utilisateur_id'))
             ->merge(DB::table('collections')->whereIn('id', CollectionPage::query()->whereIn('adresse_id', $adresses)->pluck('collection_id'))->pluck('utilisateur_id'))
-            ->unique()->values()->all();
+            ->map(fn ($id): int => (int) $id)->unique()->values()->all();
     }
 
     private static function cleTentative(int $utilisateurId): string

@@ -22,6 +22,8 @@ use Filament\Support\Icons\Heroicon;
  * Configurer la bibliothèque (A8 : nom, description, inscriptions ; A10 : quota de l'API
  * publique). Le nom et la description sont sur la ligne locale de BIBLIOTHEQUE, le reste dans
  * REGLAGE (règle 22). Ni la clé du moteur ni le jeton réseau : ils restent dans le .env.
+ *
+ * @property-read Schema $form
  */
 class Reglages extends Page
 {

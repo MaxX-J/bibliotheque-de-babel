@@ -6,10 +6,15 @@ use Database\Factories\BibliothequeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use RuntimeException;
 
 /**
  * Une bibliothèque du réseau, la nôtre comprise (règles 5 et 6).
+ *
+ * @property Carbon|null $dernier_contact_le
+ * @property Carbon|null $vue_annuaire_le
+ * @property Carbon|null $cle_changee_le
  */
 #[Fillable([
     'identifiant', 'nom', 'description', 'url_actuelle', 'est_locale', 'etat',

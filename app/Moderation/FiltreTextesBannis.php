@@ -39,7 +39,7 @@ final class FiltreTextesBannis
 
         $lues = [];
         foreach (collect($pages)->groupBy('bibliotheque') as $identifiant => $groupe) {
-            $adresses = $groupe->pluck('adresse')->unique()->filter(fn (string $a) => Validation::valider($a)->niveau() === 'page')->values()->all();
+            $adresses = $groupe->pluck('adresse')->unique()->filter(fn (string $a) => Validation::valider($a)->niveau() === 'page')->map(fn (string $a): string => $a)->values()->all();
             $lues[$identifiant] = $this->lire((string) $identifiant, $adresses);
         }
 
@@ -51,7 +51,7 @@ final class FiltreTextesBannis
     }
 
     /**
-     * @param  list<string>  $adresses
+     * @param  array<int, string>  $adresses
      * @return array<string, string>
      */
     private function lire(string $identifiant, array $adresses): array

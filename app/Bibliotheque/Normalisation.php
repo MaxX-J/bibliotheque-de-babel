@@ -50,10 +50,13 @@ final class Normalisation
         // 2. Lettres liées, puis accents et cédille : la décomposition NFD sépare la lettre
         //    de ses signes diacritiques (é → e + ́), qu'on retire ensuite.
         $texte = strtr($texte, ['œ' => 'oe', 'æ' => 'ae']);
-        $texte = Normalizer::normalize($texte, Normalizer::FORM_D);
-        $texte = preg_replace('/\p{Mn}+/u', '', $texte);
+        $decompose = Normalizer::normalize($texte, Normalizer::FORM_D);
+        $sansSignes = $decompose === false ? null : preg_replace('/\p{Mn}+/u', '', $decompose);
 
         // 3. Tout caractère hors des 29 symboles devient une espace (un caractère = une espace).
-        return preg_replace('/[^a-z ,.]/u', ' ', $texte);
+        $resultat = $sansSignes === null ? null : preg_replace('/[^a-z ,.]/u', ' ', $sansSignes);
+
+        // Impossible après mb_scrub : le texte est de l'UTF-8 valide.
+        return is_string($resultat) ? $resultat : throw new \LogicException('Normalisation impossible : texte UTF-8 invalide.');
     }
 }

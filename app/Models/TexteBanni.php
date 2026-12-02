@@ -7,9 +7,13 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Un texte banni, stocké en clair et normalisé (A5, A6, A7, B5, règles 16 à 18).
+ *
+ * @property Carbon $cree_le
+ * @property Carbon|null $decide_le
  */
 #[Fillable(['texte', 'empreinte', 'motif', 'origine_id', 'statut', 'decide_le'])]
 class TexteBanni extends Model

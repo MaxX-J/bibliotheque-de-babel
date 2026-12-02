@@ -23,12 +23,20 @@ class ActiviteJour extends Model
     /**
      * Ajoute 1 au compteur du jour : 'pages_lues' ou 'recherches'. Aucune donnée personnelle.
      */
+    /**
+     * @param  'pages_lues'|'recherches'  $compteur
+     */
     public static function compter(string $compteur): void
     {
         $ligne = ['jour' => now()->toDateString(), 'pages_lues' => 0, 'recherches' => 0];
         $ligne[$compteur] = 1;
 
-        self::query()->upsert([$ligne], ['jour'], [$compteur => DB::raw("{$compteur} + 1")]);
+        $increment = match ($compteur) {
+            'pages_lues' => DB::raw('pages_lues + 1'),
+            'recherches' => DB::raw('recherches + 1'),
+        };
+
+        self::query()->upsert([$ligne], ['jour'], [$compteur => $increment]);
     }
 
     protected function casts(): array

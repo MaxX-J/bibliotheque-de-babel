@@ -20,6 +20,15 @@ use Illuminate\Support\Facades\DB;
  * migration d'un compte »). Le fichier est vérifié en entier avant tout ; seuls les
  * marque-pages, les collections et les annotations sont recréés, privés. Chaque adresse qui
  * désigne une autre bibliothèque garde son origine et sera convertie en tâche de fond.
+ *
+ * Les formes ci-dessous sont celles du schéma ExportCompte du contrat, contre lequel le
+ * fichier est vérifié avant d'être lu.
+ *
+ * @phpstan-type PageImportee object{position: int, bibliotheque: string, adresse: string}
+ * @phpstan-type MarquePageImporte object{bibliotheque: string, adresse: string, titre: string|null, cree_le: string}
+ * @phpstan-type CollectionImportee object{nom: string, description: string, cree_le: string, pages: list<PageImportee>}
+ * @phpstan-type AnnotationImportee object{bibliotheque: string, adresse: string, contenu: string, cree_le: string, maj_le: string}
+ * @phpstan-type FichierImporte object{marque_pages: list<MarquePageImporte>, collections: list<CollectionImportee>, annotations: list<AnnotationImportee>}
  */
 final class ImportCompte
 {
@@ -76,7 +85,7 @@ final class ImportCompte
                 $pages = $importee->pages;
                 usort($pages, fn ($a, $b) => $a->position <=> $b->position);
 
-                foreach (array_values($pages) as $i => $page) {
+                foreach ($pages as $i => $page) {
                     [$adresse, $aConvertir] = $this->adresse($page->bibliotheque, $page->adresse);
                     CollectionPage::query()->create([
                         'collection_id' => $collection->id,
@@ -111,22 +120,20 @@ final class ImportCompte
     /**
      * Le fichier entier : taille, JSON, schéma ExportCompte du contrat, puis chaque adresse
      * importée contrôlée par valider (F5), qui connaît le dernier hexagone.
+     *
+     * @return FichierImporte
      */
     private function verifier(string $brut): object
     {
-        $refus = fn (array $erreurs) => new ErreurApi(array_map(
-            fn (array $e) => ['code' => 'ERR_INVALID_IMPORT', 'champ' => $e['champ'], 'message' => $e['message']],
-            $erreurs,
-        ), 422);
 
         if (strlen($brut) > self::TAILLE_MAX) {
-            throw $refus([['champ' => null, 'message' => 'Le fichier dépasse 10 Mo.']]);
+            throw self::refus([['champ' => null, 'message' => 'Le fichier dépasse 10 Mo.']]);
         }
 
         try {
             $fichier = json_decode($brut, false, 512, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
-            throw $refus([['champ' => null, 'message' => 'Le fichier n\'est pas du JSON valide.']]);
+            throw self::refus([['champ' => null, 'message' => 'Le fichier n\'est pas du JSON valide.']]);
         }
 
         $erreurs = $this->contrat->verifier($fichier, 'ExportCompte');
@@ -153,7 +160,7 @@ final class ImportCompte
         }
 
         if ($erreurs !== []) {
-            throw $refus(array_slice($erreurs, 0, 20));
+            throw self::refus(array_slice($erreurs, 0, 20));
         }
 
         return $fichier;
@@ -173,5 +180,16 @@ final class ImportCompte
         );
 
         return [Adresse::enregistrer($bibliotheque, Validation::valider($ecriture)->adresse), ! $bibliotheque->est_locale];
+    }
+
+    /**
+     * @param  array<int, array{champ: string|null, message: string}>  $erreurs
+     */
+    private static function refus(array $erreurs): ErreurApi
+    {
+        return new ErreurApi(array_values(array_map(
+            fn (array $e) => ['code' => 'ERR_INVALID_IMPORT', 'champ' => $e['champ'], 'message' => $e['message']],
+            $erreurs,
+        )), 422);
     }
 }

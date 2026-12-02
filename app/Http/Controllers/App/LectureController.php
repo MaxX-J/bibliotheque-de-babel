@@ -95,7 +95,7 @@ class LectureController extends Controller
      * récente à la plus ancienne. Sur une page qui contient un texte banni appliqué, les
      * annotations publiques ne sont plus montrées aux autres (règle 18).
      *
-     * @return list<array<string, mixed>>
+     * @return array<int, mixed>
      */
     private static function annotations(?Adresse $adresse, ?Utilisateur $lecteur): array
     {

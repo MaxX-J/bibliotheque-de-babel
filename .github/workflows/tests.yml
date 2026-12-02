@@ -31,5 +31,8 @@ jobs:
       - name: Style (Pint)
         run: ./vendor/bin/pint --test
 
+      - name: Analyse statique (PHPStan niveau 7, Larastan)
+        run: ./vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+
       - name: Tests
         run: php artisan test

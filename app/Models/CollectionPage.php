@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Une page à une position d'une collection. Clé (collection_id, position) : une même page
  * peut revenir deux fois (règle 8).
+ *
+ * @property bool $a_convertir
  */
 #[Fillable(['collection_id', 'position', 'adresse_id', 'a_convertir'])]
 class CollectionPage extends Model
