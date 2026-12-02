@@ -7,6 +7,8 @@ use App\Http\Controllers\App\InfosController;
 use App\Http\Controllers\App\LectureController;
 use App\Http\Controllers\App\LienCourtController;
 use App\Http\Controllers\App\MarquePageController;
+use App\Http\Controllers\App\RechercheController as RechercheAppController;
+use App\Http\Controllers\App\RechercheReseauController;
 use App\Http\Controllers\App\SignalementController;
 use App\Http\Controllers\App\VoteController;
 use App\Http\Controllers\Reseau\DecouverteController;
@@ -45,12 +47,15 @@ Route::prefix('app')->group(function () {
         Route::get('/hasard', [LectureController::class, 'hasard']);
         Route::get('/pages/{adresse}', [LectureController::class, 'page']);
         Route::get('/liens-courts/{slug}', [LienCourtController::class, 'show']);
+        Route::post('/recherches', [RechercheAppController::class, 'chercher']);
+        Route::get('/recherches-reseau/{identifiant}', [RechercheReseauController::class, 'etat']);
     });
 
     // Actions sans compte : la limite de la porte réseau les protège (A10).
     Route::middleware('throttle:reseau')->group(function () {
         Route::post('/liens-courts', [LienCourtController::class, 'store']);
         Route::post('/signalements', [SignalementController::class, 'store']);
+        Route::post('/recherches-reseau', [RechercheReseauController::class, 'lancer']);
     });
 
     // Comptes (V19, M1, M9, M10).
@@ -91,6 +96,11 @@ Route::prefix('app')->group(function () {
         Route::get('/moi/liens-courts', [LienCourtController::class, 'mesLiens']);
         Route::delete('/moi/liens-courts/{slug}', [LienCourtController::class, 'destroy']);
         Route::get('/moi/signalements', [SignalementController::class, 'mesSignalements']);
+
+        // Historique des recherches (M8).
+        Route::get('/moi/recherches', [RechercheAppController::class, 'historique']);
+        Route::delete('/moi/recherches', [RechercheAppController::class, 'vider']);
+        Route::delete('/moi/recherches/{id}', [RechercheAppController::class, 'effacer']);
 
         // Annotations (M6).
         Route::get('/moi/annotations', [AnnotationController::class, 'index']);

@@ -2,6 +2,7 @@
 
 namespace App\Reseau;
 
+use App\Bibliotheque\Validation;
 use App\Exceptions\ErreurApi;
 use App\Models\Bibliotheque;
 use Babel\Moteur\Moteur;
@@ -90,6 +91,37 @@ final class ClientPair
         $this->reussite($pair);
 
         return $textes;
+    }
+
+    /**
+     * Cherche un texte déjà normalisé chez un pair (POST /recherches, B2). La réponse est
+     * vérifiée contre le contrat : hors contrat, c'est un échec.
+     *
+     * @return array{adresse: string, texte_normalise: string}
+     *
+     * @throws ErreurApi 502 ERR_PEER_UNREACHABLE ou 503 ERR_PEER_BUSY
+     */
+    public function chercher(Bibliotheque $pair, string $texte, string $mode): array
+    {
+        $reponse = $this->appeler($pair, '/recherches', ['texte' => $texte, 'mode' => $mode]);
+        $resultat = $reponse->json();
+
+        $conforme = is_array($resultat)
+            && array_keys($resultat) === ['bibliotheque', 'texte_normalise', 'mode', 'adresse']
+            && $resultat['bibliotheque'] === $pair->identifiant
+            && $resultat['mode'] === $mode
+            && is_string($resultat['texte_normalise'])
+            && preg_match('/\A[a-z ,.]{1,3200}\z/', $resultat['texte_normalise']) === 1
+            && is_string($resultat['adresse'])
+            && Validation::valider($resultat['adresse'])->niveau() === 'page';
+
+        if (! $reponse->ok() || ! $conforme) {
+            throw $this->echec($pair);
+        }
+
+        $this->reussite($pair);
+
+        return ['adresse' => $resultat['adresse'], 'texte_normalise' => $resultat['texte_normalise']];
     }
 
     private static function estUnTexteDePage(mixed $texte): bool

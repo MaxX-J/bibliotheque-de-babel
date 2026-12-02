@@ -34,9 +34,37 @@ php artisan migrate
 php artisan bibliotheque:installer <identifiant> "<nom>" --description="…"
 ```
 
-`php artisan babel:verifier` doit finir par « Tout est prêt ». L'identifiant est celui que remet la plateforme du réseau ; il ne change jamais.
+`php artisan babel:verifier` doit finir par « Tout est prêt ». L'identifiant est celui de la bibliothèque créée sur l'annuaire ; il ne change jamais.
 
-Dans `.env`, renseigner aussi le jeton réseau remis par la plateforme (`BIBLIOTHEQUE_JETON_RESEAU`) : sans lui, `GET /api/v1/textes-bannis` reste fermée.
+### Rejoindre le réseau
+
+1. Créer sa bibliothèque sur l'annuaire (https://mrll.fr/babel, connexion Moodle) et copier tout de suite le **secret d'annonce**, affiché une seule fois.
+2. Compléter `.env` (jamais dans git) :
+
+   ```dotenv
+   APP_URL=https://xxxx.ngrok-free.app      # l'adresse publique du serveur
+   BABEL_ANNUAIRE=https://web-mmi2.iutbeziers.fr/~damien.marill/babel
+   BABEL_SECRET_ANNONCE=babel_…
+   BABEL_JETON_RESEAU=…                     # sans lui, GET /api/v1/textes-bannis reste fermée
+   ```
+
+3. Rendre le serveur joignable depuis internet (`ngrok http 8000`), puis s'annoncer :
+
+   ```bash
+   php artisan bibliotheque:annoncer
+   ```
+
+   La commande affiche les pairs connus, et les avertissements de l'annuaire si notre identité s'écarte du contrat. `--pairs` relit seulement la liste des pairs.
+4. Garder trois processus ouverts pendant le développement :
+
+   ```bash
+   php artisan serve          # l'API
+   php artisan schedule:work  # l'annonce toutes les 5 minutes
+   php artisan queue:work     # les tâches de la recherche réseau (une par pair)
+   ```
+
+   Pour interroger les pairs en parallèle, lancer plusieurs `queue:work`.
+5. Avoir au moins une collection publique, puis lancer le testeur de conformité depuis la page de la bibliothèque sur l'annuaire. La note officielle est calculée sur le commit du tag `r506`.
 
 ### La clé du moteur
 
