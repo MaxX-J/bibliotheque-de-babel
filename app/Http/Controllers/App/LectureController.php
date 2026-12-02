@@ -7,7 +7,7 @@ use App\Bibliotheque\PageDesignee;
 use App\Bibliotheque\Popularite;
 use App\Http\Controllers\Controller;
 use App\Http\Requetes\Lecteur;
-use App\Http\Ressources\AnnotationRessource;
+use App\Http\Resources\AnnotationResource;
 use App\Models\ActiviteJour;
 use App\Models\Adresse;
 use App\Models\Annotation;
@@ -95,7 +95,7 @@ class LectureController extends Controller
      * récente à la plus ancienne. Sur une page qui contient un texte banni appliqué, les
      * annotations publiques ne sont plus montrées aux autres (règle 18).
      *
-     * @return list<array<string, mixed>>
+     * @return array<int, mixed>
      */
     private static function annotations(?Adresse $adresse, ?Utilisateur $lecteur): array
     {
@@ -118,7 +118,7 @@ class LectureController extends Controller
             ->orderByDesc('cree_le')
             ->orderByDesc('id')
             ->get()
-            ->map(fn (Annotation $annotation) => AnnotationRessource::versTableau($annotation, $lecteur))
-            ->all();
+            ->toResourceCollection(AnnotationResource::class)
+            ->resolve();
     }
 }

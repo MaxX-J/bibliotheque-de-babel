@@ -3,11 +3,13 @@
 namespace App\Exceptions;
 
 use Babel\Moteur\Erreur\ErreurMoteur;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -74,6 +76,16 @@ class RenduDesErreurs
             }
 
             return ErreurApi::une('ERR_NOT_FOUND', null, 'Cette route n\'accepte pas cette méthode.', 405, $e->getHeaders())->render();
+        });
+
+        // Un refus d'une Policy (Response::denyAsNotFound) : le contenu d'un autre membre répond
+        // comme un identifiant inconnu, avec le message de la Policy.
+        $exceptions->render(function (HttpException $e, Request $request) {
+            if (! self::estApi($request) || ! $e->getPrevious() instanceof AuthorizationException) {
+                return null;
+            }
+
+            return ErreurApi::introuvable('id', $e->getMessage())->render();
         });
 
         // Couvre aussi ModelNotFoundException, que Laravel convertit en NotFoundHttpException.

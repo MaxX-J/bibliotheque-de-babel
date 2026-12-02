@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use Database\Factories\SignalementFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -11,6 +13,9 @@ use Illuminate\Database\Eloquent\Model;
 #[Fillable(['annotation_id', 'collection_id', 'lien_court_id', 'auteur_id', 'motif', 'statut', 'traite_par_id', 'traite_le'])]
 class Signalement extends Model
 {
+    /** @use HasFactory<SignalementFactory> */
+    use HasFactory;
+
     public const CREATED_AT = 'cree_le';
 
     public const UPDATED_AT = null;

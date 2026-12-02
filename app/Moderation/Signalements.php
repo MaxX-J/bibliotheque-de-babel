@@ -7,7 +7,6 @@ use App\Models\Collection;
 use App\Models\LienCourt;
 use App\Models\Signalement;
 use App\Models\Utilisateur;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -38,7 +37,7 @@ final class Signalements
     /**
      * Le contenu visé : une annotation, une collection ou un lien court.
      */
-    public static function cible(Signalement $signalement): ?Model
+    public static function cible(Signalement $signalement): Annotation|Collection|LienCourt|null
     {
         return match (true) {
             $signalement->annotation_id !== null => Annotation::query()->find($signalement->annotation_id),

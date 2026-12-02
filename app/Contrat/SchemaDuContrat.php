@@ -42,7 +42,7 @@ final class SchemaDuContrat
     /**
      * Le chemin d'une donnée, au format du contrat : marque_pages[3].adresse.
      *
-     * @param  list<string|int>  $chemin
+     * @param  array<int, string|int>  $chemin
      */
     public static function champ(array $chemin): ?string
     {

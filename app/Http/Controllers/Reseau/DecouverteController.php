@@ -6,7 +6,7 @@ use App\Bibliotheque\Popularite;
 use App\Exceptions\ErreurApi;
 use App\Http\Controllers\Controller;
 use App\Http\Requetes\Pagination;
-use App\Http\Ressources\CollectionPubliqueRessource;
+use App\Http\Resources\CollectionPubliqueResource;
 use App\Models\Adresse;
 use App\Models\Collection;
 use Illuminate\Http\JsonResponse;
@@ -39,7 +39,7 @@ class DecouverteController extends Controller
             'lot' => $pagination->lot,
             'taille' => $pagination->taille,
             'total' => $requete->count(),
-            'elements' => $collections->map(CollectionPubliqueRessource::resume(...))->all(),
+            'elements' => CollectionPubliqueResource::collection($collections),
         ]);
     }
 
@@ -55,7 +55,7 @@ class DecouverteController extends Controller
             throw ErreurApi::introuvable('id', 'Cette ressource n\'existe pas ou n\'est pas visible.');
         }
 
-        return response()->json(CollectionPubliqueRessource::detail($collection));
+        return (new CollectionPubliqueResource($collection->load('pagesMontrees.adresse.bibliotheque')))->response();
     }
 
     /**

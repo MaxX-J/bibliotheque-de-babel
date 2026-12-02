@@ -7,6 +7,7 @@ use App\Exceptions\ErreurApi;
 use App\Http\Controllers\Controller;
 use App\Http\Requetes\Lecteur;
 use App\Http\Requetes\Pagination;
+use App\Http\Resources\RechercheResource;
 use App\Models\ActiviteJour;
 use App\Models\Bibliotheque;
 use App\Models\Recherche as RechercheEnregistree;
@@ -70,13 +71,7 @@ class RechercheController extends Controller
             'lot' => $pagination->lot,
             'taille' => $pagination->taille,
             'total' => $requete->count(),
-            'elements' => $recherches->map(fn (RechercheEnregistree $recherche) => [
-                'id' => (string) $recherche->id,
-                'texte' => $recherche->texte,
-                'mode' => $recherche->mode,
-                'portee' => $recherche->portee,
-                'cree_le' => $recherche->cree_le->toIso8601String(),
-            ])->all(),
+            'elements' => RechercheResource::collection($recherches),
         ]);
     }
 

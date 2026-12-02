@@ -35,7 +35,7 @@ final class Reglages
 
     public static function lire(string $cle, string $defaut): string
     {
-        return Reglage::query()->find($cle)?->valeur ?? $defaut;
+        return Reglage::query()->find($cle)->valeur ?? $defaut;
     }
 
     public static function ecrire(string $cle, string $valeur): void

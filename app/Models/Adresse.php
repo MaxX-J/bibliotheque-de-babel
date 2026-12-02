@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Bibliotheque\Adresse as AdresseValide;
+use Database\Factories\AdresseFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -14,6 +16,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['bibliotheque_id', 'hexagone', 'mur', 'etagere', 'volume', 'page', 'empreinte', 'empreinte_livre', 'texte_banni_id'])]
 class Adresse extends Model
 {
+    /** @use HasFactory<AdresseFactory> */
+    use HasFactory;
+
     public const CREATED_AT = 'cree_le';
 
     public const UPDATED_AT = null;

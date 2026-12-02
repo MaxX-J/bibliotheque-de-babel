@@ -108,9 +108,25 @@ php artisan serve
 ```bash
 php artisan test
 ./vendor/bin/pint --test
+./vendor/bin/phpstan analyse
 ```
 
-La CI GitHub Actions lance les deux à chaque push et à chaque pull request. Les tests de l'API vérifient chaque réponse contre les schémas de `docs/openapi.yaml`.
+La CI GitHub Actions lance les trois à chaque push et à chaque pull request : style (Pint), analyse statique (PHPStan niveau 7 avec Larastan) et tests. Les tests de l'API vérifient chaque réponse contre les schémas de `docs/openapi.yaml`, sans aucun appel HTTP réel (`Http::preventStrayRequests`).
+
+## Organisation du code
+
+| Où | Rôle |
+| --- | --- |
+| `app/Http/Requests` | une FormRequest par écriture : règles et messages de validation, et `authorize()` pour le contenu d'un membre |
+| `app/Http/Resources` | une API Resource par objet du contrat (sans enveloppe `data`) |
+| `app/Policies` | droits sur le contenu d'un membre : un autre membre reçoit 404, comme pour un identifiant inconnu |
+| `app/Bibliotheque` | normalisation (F3), validation d'adresse (F5), hasard (F7), recherche |
+| `app/Reseau` | client des autres bibliothèques (réponses vérifiées contre le contrat), annuaire, recherche réseau |
+| `app/Moderation` | textes bannis et signalements |
+| `app/Migration` | export et import d'un compte, conversion des adresses importées |
+| `app/Filament` | back-office (A1 à A11), réservé par la Gate `administrer` |
+
+Le moteur est un service du conteneur (singleton déclaré par son paquet) : les contrôleurs le reçoivent par injection. Hors production, `Model::preventLazyLoading()` fait échouer toute relation chargée en boucle sans `with()`.
 
 ## Fonctions du moteur
 

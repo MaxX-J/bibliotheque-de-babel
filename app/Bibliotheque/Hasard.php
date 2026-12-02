@@ -19,7 +19,7 @@ final class Hasard
     {
         $n = Adresse::nombreDePages();
         $bits = strlen(gmp_strval($n, 2));
-        $octets = intdiv($bits + 7, 8);
+        $octets = max(1, intdiv($bits + 7, 8));
         $bitsEnTrop = $octets * 8 - $bits;
 
         do {

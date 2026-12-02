@@ -84,7 +84,7 @@ final class ClientPair
      * une seule requête dans son quota. Les adresses doivent déjà avoir été validées (F5).
      * Une adresse refusée par le pair est hors contrat : c'est un échec.
      *
-     * @param  list<string>  $adresses
+     * @param  array<int, string>  $adresses
      * @return array<string, string> le texte de chaque page, par adresse
      *
      * @throws ErreurApi 502 ERR_PEER_UNREACHABLE ou 503 ERR_PEER_BUSY

@@ -2,16 +2,26 @@
 
 namespace App\Models;
 
+use Database\Factories\LienCourtFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Un lien court vers une page, un livre ou une collection : exactement une cible (V11, V12, règle 11).
+ *
+ * @property Carbon $cree_le
+ * @property Carbon|null $expire_le
+ * @property Carbon|null $masque_le
  */
 #[Fillable(['slug', 'utilisateur_id', 'collection_id', 'adresse_id', 'passage', 'visites', 'expire_le', 'masque_le'])]
 class LienCourt extends Model
 {
+    /** @use HasFactory<LienCourtFactory> */
+    use HasFactory;
+
     public const CREATED_AT = 'cree_le';
 
     public const UPDATED_AT = null;

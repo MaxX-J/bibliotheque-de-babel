@@ -58,7 +58,7 @@ class SignalementResource extends Resource
                     ->getStateUsing(fn (Signalement $record) => self::extrait($record)),
                 TextColumn::make('motif')->wrap()->limit(120),
                 TextColumn::make('auteur')->label('Signalé par')
-                    ->getStateUsing(fn (Signalement $record) => $record->auteur_id === null ? 'un visiteur' : (Utilisateur::query()->find($record->auteur_id)?->pseudo ?? 'compte supprimé')),
+                    ->getStateUsing(fn (Signalement $record) => $record->auteur_id === null ? 'un visiteur' : (Utilisateur::query()->find($record->auteur_id)->pseudo ?? 'compte supprimé')),
                 TextColumn::make('masque')->label('Contenu')->badge()
                     ->getStateUsing(fn (Signalement $record) => Signalements::cible($record)?->masque_le !== null ? 'masqué' : 'visible')
                     ->color(fn (string $state) => $state === 'masqué' ? 'danger' : 'success'),

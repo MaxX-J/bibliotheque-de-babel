@@ -3,10 +3,11 @@
 namespace App\Http\Controllers\App;
 
 use App\Bibliotheque\PageDesignee;
-use App\Exceptions\ErreurApi;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\App\CreerAnnotationRequest;
+use App\Http\Requests\App\ModifierAnnotationRequest;
 use App\Http\Requetes\Pagination;
-use App\Http\Ressources\AnnotationRessource;
+use App\Http\Resources\AnnotationResource;
 use App\Models\Annotation;
 use App\Models\Utilisateur;
 use App\Moderation\VerificationTextesBannis;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Les annotations d'un membre sur une page d'ici ou d'ailleurs, publiques ou privées
@@ -21,18 +23,6 @@ use Illuminate\Http\Response;
  */
 class AnnotationController extends Controller
 {
-    private const MESSAGES = [
-        'adresse.required' => 'L\'adresse est obligatoire.',
-        'adresse.string' => 'L\'adresse doit être une chaîne de caractères.',
-        'bibliotheque.string' => 'La bibliothèque doit être un identifiant.',
-        'contenu.required' => 'Le contenu est obligatoire.',
-        'contenu.filled' => 'Le contenu ne peut pas être vide.',
-        'contenu.string' => 'Le contenu doit être une chaîne de caractères.',
-        'contenu.max' => 'Une annotation fait au plus 2 000 caractères.',
-        'est_publique.required' => 'est_publique est obligatoire.',
-        'est_publique.boolean' => 'est_publique doit valoir true ou false.',
-    ];
-
     public function __construct(private readonly VerificationTextesBannis $verification) {}
 
     /**
@@ -55,21 +45,16 @@ class AnnotationController extends Controller
             'lot' => $pagination->lot,
             'taille' => $pagination->taille,
             'total' => $requete->count(),
-            'elements' => $annotations->map(fn (Annotation $annotation) => AnnotationRessource::versTableau($annotation, $request->user()))->all(),
+            'elements' => AnnotationResource::collection($annotations),
         ]);
     }
 
     /**
      * POST /app/moi/annotations
      */
-    public function store(Request $request): JsonResponse
+    public function store(CreerAnnotationRequest $request): JsonResponse
     {
-        $donnees = $request->validate([
-            'adresse' => ['required', 'string'],
-            'bibliotheque' => ['nullable', 'string'],
-            'contenu' => ['required', 'string', 'max:2000'],
-            'est_publique' => ['required', 'boolean:strict'],
-        ], self::MESSAGES);
+        $donnees = $request->validated();
 
         $adresse = PageDesignee::depuis($donnees['adresse'], $donnees['bibliotheque'] ?? null)->enregistrer();
         /** @var Utilisateur $membre */
@@ -85,40 +70,32 @@ class AnnotationController extends Controller
             $this->verification->verifier($adresse);
         }
 
-        return response()->json($this->versTableau($annotation, $membre), 201);
+        return $this->ressource($annotation)->response()->setStatusCode(201);
     }
 
     /**
      * PATCH /app/moi/annotations/{id} : seuls les champs envoyés changent.
      */
-    public function update(Request $request, string $id): JsonResponse
+    public function update(ModifierAnnotationRequest $request): JsonResponse
     {
-        $annotation = $this->trouver($request, $id);
-
-        if (! $request->hasAny(['contenu', 'est_publique'])) {
-            throw ErreurApi::une('ERR_INVALID_PARAMETER', null, 'Aucun champ à modifier : contenu ou est_publique.', 422);
-        }
-
-        $donnees = $request->validate([
-            'contenu' => ['sometimes', 'filled', 'string', 'max:2000'],
-            'est_publique' => ['sometimes', 'boolean:strict'],
-        ], self::MESSAGES);
-
-        $annotation->update($donnees);
+        $annotation = $request->annotation();
+        $annotation->update($request->validated());
 
         if ($annotation->est_publique) {
             $this->verification->verifier($annotation->adresse);
         }
 
-        return response()->json($this->versTableau($annotation, $request->user()));
+        return $this->ressource($annotation)->response();
     }
 
     /**
      * DELETE /app/moi/annotations/{id} : ses signalements partent avec elle (règle 13).
      */
-    public function destroy(Request $request, string $id): Response
+    public function destroy(string $id): Response
     {
-        $this->trouver($request, $id)->delete();
+        $annotation = Annotation::trouverOuEchouer($id, 'Cette annotation n\'existe pas.');
+        Gate::authorize('delete', $annotation);
+        $annotation->delete();
 
         return response()->noContent();
     }
@@ -131,21 +108,8 @@ class AnnotationController extends Controller
         return Annotation::query()->where('utilisateur_id', $request->user()->id);
     }
 
-    /**
-     * L'annotation d'un autre membre répond 404, comme une annotation inexistante.
-     */
-    private function trouver(Request $request, string $id): Annotation
+    private function ressource(Annotation $annotation): AnnotationResource
     {
-        $annotation = ctype_digit($id) ? $this->mesAnnotations($request)->find($id) : null;
-
-        return $annotation ?? throw ErreurApi::introuvable('id', 'Cette annotation n\'existe pas.');
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function versTableau(Annotation $annotation, Utilisateur $membre): array
-    {
-        return AnnotationRessource::versTableau($annotation->refresh()->load(['adresse.bibliotheque', 'utilisateur']), $membre);
+        return new AnnotationResource($annotation->refresh()->load(['adresse.bibliotheque', 'utilisateur']));
     }
 }

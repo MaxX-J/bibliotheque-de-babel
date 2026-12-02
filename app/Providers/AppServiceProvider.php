@@ -6,8 +6,11 @@ use App\Bibliotheque\Reglages;
 use App\Models\Utilisateur;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -27,6 +30,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Le contrat décrit les objets nus : pas d'enveloppe { "data": … } autour des Resources.
+        JsonResource::withoutWrapping();
+
+        // En développement et en test, une relation chargée en boucle sans with() lève une
+        // exception au lieu de lancer une requête SQL par ligne (N+1).
+        Model::preventLazyLoading(! $this->app->isProduction());
+
+        // Le back-office (A1 à A11) est réservé aux administrateurs dont le compte est actif.
+        Gate::define('administrer', fn (Utilisateur $utilisateur): bool => $utilisateur->estAdmin() && ! $utilisateur->estSuspendu());
+
         // Une connexion au back-office (session web) compte comme une connexion d'API :
         // derniere_connexion_le alimente les « membres actifs » des statistiques (A11).
         Event::listen(Login::class, function (Login $connexion) {

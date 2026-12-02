@@ -4,8 +4,10 @@ namespace App\Http\Controllers\App;
 
 use App\Exceptions\ErreurApi;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\App\CreerSignalementRequest;
 use App\Http\Requetes\Lecteur;
 use App\Http\Requetes\Pagination;
+use App\Http\Resources\SignalementResource;
 use App\Models\Annotation;
 use App\Models\Collection;
 use App\Models\LienCourt;
@@ -19,32 +21,14 @@ use Illuminate\Http\Request;
  */
 class SignalementController extends Controller
 {
-    private const MESSAGES = [
-        'cible.required' => 'La cible est obligatoire.',
-        'cible.array' => 'La cible doit être un objet { type, id }.',
-        'cible.type.required' => 'Le type de cible est obligatoire.',
-        'cible.type.in' => 'Le type de cible doit être annotation, collection ou lien_court.',
-        'cible.id.required' => 'L\'identifiant de la cible est obligatoire.',
-        'cible.id.string' => 'L\'identifiant de la cible doit être une chaîne.',
-        'motif.required' => 'Le motif est obligatoire.',
-        'motif.string' => 'Le motif doit être une chaîne de caractères.',
-        'motif.max' => 'Le motif fait au plus 500 caractères.',
-    ];
-
     /**
      * POST /app/signalements : ouvert aux visiteurs. Un membre qui signale deux fois le même
      * contenu reçoit son signalement existant (200), pas un doublon.
      */
-    public function store(Request $request): JsonResponse
+    public function store(CreerSignalementRequest $request): JsonResponse
     {
         $auteur = Lecteur::depuis($request);
-
-        $donnees = $request->validate([
-            'cible' => ['required', 'array'],
-            'cible.type' => ['required', 'string', 'in:annotation,collection,lien_court'],
-            'cible.id' => ['required', 'string'],
-            'motif' => ['required', 'string', 'max:500'],
-        ], self::MESSAGES);
+        $donnees = $request->validated();
 
         $colonne = self::cible($donnees['cible']['type'], $donnees['cible']['id']);
 
@@ -52,7 +36,7 @@ class SignalementController extends Controller
             $existant = Signalement::query()->where('auteur_id', $auteur->id)->where($colonne)->first();
 
             if ($existant !== null) {
-                return response()->json(self::versTableau($existant));
+                return (new SignalementResource($existant))->response();
             }
         }
 
@@ -62,7 +46,7 @@ class SignalementController extends Controller
             'statut' => 'en_attente',
         ]);
 
-        return response()->json(self::versTableau($signalement->refresh()), 201);
+        return (new SignalementResource($signalement->refresh()))->response()->setStatusCode(201);
     }
 
     /**
@@ -84,7 +68,7 @@ class SignalementController extends Controller
             'lot' => $pagination->lot,
             'taille' => $pagination->taille,
             'total' => $requete->count(),
-            'elements' => $signalements->map(self::versTableau(...))->all(),
+            'elements' => SignalementResource::collection($signalements),
         ]);
     }
 
@@ -106,26 +90,7 @@ class SignalementController extends Controller
                 : null) ?? throw $introuvable],
             'lien_court' => ['lien_court_id' => LienCourt::query()->where('slug', $id)->whereNull('masque_le')->value('id')
                 ?? throw $introuvable],
+            default => throw $introuvable,
         };
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private static function versTableau(Signalement $signalement): array
-    {
-        $cible = match (true) {
-            $signalement->annotation_id !== null => ['type' => 'annotation', 'id' => (string) $signalement->annotation_id],
-            $signalement->collection_id !== null => ['type' => 'collection', 'id' => (string) $signalement->collection_id],
-            default => ['type' => 'lien_court', 'id' => LienCourt::query()->whereKey($signalement->lien_court_id)->value('slug')],
-        };
-
-        return [
-            'id' => (string) $signalement->id,
-            'cible' => $cible,
-            'motif' => $signalement->motif,
-            'statut' => $signalement->statut,
-            'cree_le' => $signalement->cree_le->toIso8601String(),
-        ];
     }
 }
