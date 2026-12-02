@@ -124,6 +124,43 @@ final class ClientPair
         return ['adresse' => $resultat['adresse'], 'texte_normalise' => $resultat['texte_normalise']];
     }
 
+    /**
+     * Relève les textes bannis d'un pair (GET /textes-bannis, B5) avec le jeton réseau.
+     * Une entrée mal formée rend toute la réponse hors contrat.
+     *
+     * @return list<array{texte: string, motif: string|null}>
+     *
+     * @throws ErreurApi 502 ERR_PEER_UNREACHABLE ou 503 ERR_PEER_BUSY
+     */
+    public function textesBannis(Bibliotheque $pair, string $jeton): array
+    {
+        $reponse = $this->appeler($pair, '/textes-bannis', null, $jeton);
+        $elements = $reponse->json('elements');
+        $conforme = $reponse->ok() && array_keys((array) $reponse->json()) === ['elements'] && is_array($elements) && array_is_list($elements);
+        $textes = [];
+
+        foreach ($conforme ? $elements : [] as $element) {
+            $conforme = $conforme
+                && is_array($element)
+                && is_string($element['texte'] ?? null)
+                && preg_match('/\A[a-z,.]+( [a-z,.]+)*\z/', $element['texte']) === 1
+                && strlen($element['texte']) <= Moteur::LONGUEUR_PAGE
+                && (! isset($element['motif']) || is_string($element['motif']));
+
+            if ($conforme) {
+                $textes[] = ['texte' => $element['texte'], 'motif' => $element['motif'] ?? null];
+            }
+        }
+
+        if (! $conforme) {
+            throw $this->echec($pair);
+        }
+
+        $this->reussite($pair);
+
+        return $textes;
+    }
+
     private static function estUnTexteDePage(mixed $texte): bool
     {
         return is_string($texte)
@@ -133,15 +170,17 @@ final class ClientPair
 
     /**
      * @param  array<string, mixed>|null  $corps  null pour un GET, sinon le corps JSON d'un POST
+     * @param  string|null  $jeton  le jeton réseau, pour la seule route GET /textes-bannis
      */
-    private function appeler(Bibliotheque $pair, string $chemin, ?array $corps = null): Response
+    private function appeler(Bibliotheque $pair, string $chemin, ?array $corps = null, ?string $jeton = null): Response
     {
         $url = rtrim($pair->url_actuelle, '/').'/api/v1'.$chemin;
 
         try {
             $client = Http::acceptJson()
                 ->timeout(config('bibliotheque.delai_pair_ms') / 1000)
-                ->connectTimeout(config('bibliotheque.delai_pair_ms') / 1000);
+                ->connectTimeout(config('bibliotheque.delai_pair_ms') / 1000)
+                ->when($jeton !== null, fn ($client) => $client->withToken($jeton));
             $reponse = $corps === null ? $client->get($url) : $client->post($url, $corps);
         } catch (ConnectionException) {
             throw $this->echec($pair);
