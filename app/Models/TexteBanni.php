@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use Database\Factories\TexteBanniFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -12,6 +14,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['texte', 'empreinte', 'motif', 'origine_id', 'statut', 'decide_le'])]
 class TexteBanni extends Model
 {
+    /** @use HasFactory<TexteBanniFactory> */
+    use HasFactory;
+
     public const CREATED_AT = 'cree_le';
 
     public const UPDATED_AT = null;
