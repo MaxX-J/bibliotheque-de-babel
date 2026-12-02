@@ -18,9 +18,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // Sur l'API, un visiteur non connecté reçoit une 401 JSON, jamais une redirection.
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/admin/login');
 
-        // Une page fait exactement 3 200 caractères, espaces de bord comprises :
-        // on ne retire jamais d'espaces à ces champs (contrat, « Pièges de Laravel »).
+        // Sur l'API, on ne retire jamais d'espaces : une adresse se refuse, ne se corrige pas
+        // (règle 7 du contrat), et une page fait exactement 3 200 caractères, espaces de bord
+        // comprises. Ailleurs (back-office), on protège au moins ces champs.
         $middleware->trimStrings(except: [
+            fn (Request $request) => $request->is('api/*'),
             'texte',
             'passage',
             'mot_de_passe',
