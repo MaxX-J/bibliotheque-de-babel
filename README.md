@@ -76,6 +76,27 @@ php artisan bibliotheque:installer <identifiant> "<nom>" --description="…"
 
 Seule son empreinte est publiée, avec l'identité de la bibliothèque.
 
+## Le back-office
+
+Le back-office Filament est sur `/admin`, réservé aux administrateurs dont le compte n'est pas suspendu. Le premier administrateur se crée hors interface (le mot de passe est demandé sans écho) :
+
+```bash
+php artisan bibliotheque:admin <email> --pseudo=<pseudo>
+```
+
+La même commande promeut un compte existant. Ensuite, depuis le back-office :
+
+| Page | Stories |
+| --- | --- |
+| Tableau de bord : comptes, membres actifs, pages lues, recherches, signalements, pairs ; pages les plus partagées | A11 |
+| Comptes : filtrer, suspendre, rétablir, supprimer, promouvoir administrateur | A1, A2, A3 |
+| Signalements : masquer ou rétablir le contenu publié, rejeter le signalement | A4 |
+| Textes bannis : déclarer, lever, appliquer ou rejeter ceux relevés chez les pairs | A5, A6, A7 |
+| Réseau : état des pairs, clés changées, annonce à l'annuaire | A9 |
+| Réglages : nom, description, inscriptions, quota de l'API publique | A8, A10 |
+
+Tâches planifiées (`php artisan schedule:work`) : annonce à l'annuaire toutes les 5 minutes, relevé des textes bannis des pairs toutes les 15 minutes, revérification des pages publiées toutes les heures.
+
 ## Lancer le serveur
 
 ```bash

@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Bibliotheque\Reglages;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -25,7 +26,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Porte réseau et actions sans compte (A10). La réponse 429 au format du contrat
         // est produite par App\Exceptions\RenduDesErreurs.
-        RateLimiter::for('reseau', fn (Request $request) => Limit::perMinute(config('bibliotheque.quota_par_minute'))
+        RateLimiter::for('reseau', fn (Request $request) => Limit::perMinute(Reglages::quotaParMinute())
             ->by($request->ip()));
 
         // Lecture par l'application web : plus large, un lecteur tourne les pages vite.

@@ -3,6 +3,9 @@
 namespace App\Models;
 
 use Database\Factories\UtilisateurFactory;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Models\Contracts\HasName;
+use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,7 +18,7 @@ use Laravel\Sanctum\HasApiTokens;
  */
 #[Fillable(['pseudo', 'email', 'mot_de_passe_hache', 'role'])]
 #[Hidden(['mot_de_passe_hache', 'remember_token'])]
-class Utilisateur extends Authenticatable
+class Utilisateur extends Authenticatable implements FilamentUser, HasName
 {
     /** @use HasFactory<UtilisateurFactory> */
     use HasApiTokens, HasFactory;
@@ -67,6 +70,20 @@ class Utilisateur extends Authenticatable
             'type' => 'Bearer',
             'utilisateur' => $this->versProfil(),
         ];
+    }
+
+    /**
+     * Le back-office est réservé aux administrateurs dont le compte n'est pas suspendu
+     * (livrable 4, choix 9).
+     */
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return $this->estAdmin() && ! $this->estSuspendu();
+    }
+
+    public function getFilamentName(): string
+    {
+        return $this->pseudo;
     }
 
     public function estAdmin(): bool

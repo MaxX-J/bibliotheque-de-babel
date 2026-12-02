@@ -31,3 +31,8 @@ Thumbs.db
 /.claude
 /AGENTS.md
 /CLAUDE.md
+
+# Fichiers publiés par Filament (php artisan filament:upgrade, après composer install)
+/public/css/filament
+/public/js/filament
+/public/fonts/filament

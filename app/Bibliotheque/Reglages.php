@@ -12,6 +12,17 @@ final class Reglages
 {
     public const INSCRIPTIONS_OUVERTES = 'inscriptions_ouvertes';
 
+    public const QUOTA_PAR_MINUTE = 'quota_par_minute';
+
+    /**
+     * Le quota de l'API publique, par minute et par adresse IP (A10). Le contrat impose au
+     * moins 60 ; sans réglage, la valeur du .env.
+     */
+    public static function quotaParMinute(): int
+    {
+        return max(60, (int) self::lire(self::QUOTA_PAR_MINUTE, (string) config('bibliotheque.quota_par_minute')));
+    }
+
     public static function inscriptionsOuvertes(): bool
     {
         return self::lire(self::INSCRIPTIONS_OUVERTES, '1') === '1';
