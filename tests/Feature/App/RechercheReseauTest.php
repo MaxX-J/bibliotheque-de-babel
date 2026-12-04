@@ -8,6 +8,7 @@ use App\Models\Bibliotheque;
 use App\Models\Recherche;
 use App\Models\Utilisateur;
 use Babel\Moteur\Moteur;
+use Illuminate\Broadcasting\BroadcastException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as RequeteHttp;
@@ -128,6 +129,21 @@ class RechercheReseauTest extends TestCase
 
             return true;
         });
+    }
+
+    public function test_reverb_eteint_n_empeche_pas_la_recherche_de_se_terminer(): void
+    {
+        // Ce que fait le diffuseur Reverb quand le serveur WebSocket ne répond pas.
+        $reverbEteint = fn () => throw new BroadcastException('Reverb ne répond pas');
+        Event::listen(ResultatRechercheReseau::class, $reverbEteint);
+        Event::listen(RechercheReseauTerminee::class, $reverbEteint);
+
+        $this->lancer()->assertStatus(202);
+
+        $this->getJson('/api/v1/app/recherches-reseau/'.self::ID)
+            ->assertOk()
+            ->assertJsonPath('etat', 'terminee')
+            ->assertJsonCount(3, 'resultats');
     }
 
     public function test_une_reponse_hors_contrat_est_sans_reponse(): void

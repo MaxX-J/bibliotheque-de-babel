@@ -7,6 +7,7 @@ use App\Events\ResultatRechercheReseau;
 use App\Exceptions\ErreurApi;
 use App\Jobs\InterrogerPair;
 use App\Models\Bibliotheque;
+use Illuminate\Broadcasting\BroadcastException;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -84,7 +85,7 @@ final class RechercheReseau
         $resultat += ['recu_le' => now()->toIso8601String()];
         Cache::put(self::cle($identifiant).":resultat:{$arrivee}", $resultat, self::DUREE_S);
 
-        event(new ResultatRechercheReseau($identifiant, $resultat));
+        self::publier(new ResultatRechercheReseau($identifiant, $resultat));
 
         if ($arrivee >= count($etat['interroges'])) {
             $this->terminer($identifiant, $etat);
@@ -149,12 +150,26 @@ final class RechercheReseau
         $resultats = $this->resultats($identifiant);
         $sansReponse = array_column(array_filter($resultats, fn (array $r) => $r['statut'] !== 'trouve'), 'bibliotheque');
 
-        event(new RechercheReseauTerminee(
+        self::publier(new RechercheReseauTerminee(
             $identifiant,
             count($etat['interroges']),
             count(array_filter($resultats, fn (array $r) => $r['statut'] === 'trouve')),
             array_values(array_merge($sansReponse, $etat['absents'])),
         ));
+    }
+
+    /**
+     * Publie un événement sur le canal temps réel. Si Reverb ne répond pas, on le signale
+     * dans les journaux sans faire échouer la tâche : l'état reste en cache et
+     * GET /app/recherches-reseau/{identifiant} le donne quand même, « terminee » compris.
+     */
+    private static function publier(object $evenement): void
+    {
+        try {
+            event($evenement);
+        } catch (BroadcastException $e) {
+            report($e);
+        }
     }
 
     private static function cle(string $identifiant): string
