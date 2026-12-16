@@ -17,15 +17,20 @@ class JetonReseau
 {
     public function handle(Request $request, Closure $next): Response
     {
+        // Le jeton partagé par les bibliothèques du réseau, lu dans .env (BABEL_JETON_RESEAU).
         $attendu = config('bibliotheque.jeton_reseau');
+        // bearerToken() lit l'en-tête « Authorization: Bearer <jeton> ».
         $recu = $request->bearerToken();
 
+        // hash_equals compare en temps constant : le temps de réponse ne révèle pas combien
+        // de caractères du jeton sont justes (attaque temporelle). Un simple === le révélerait.
         if (! is_string($attendu) || $attendu === '' || ! is_string($recu) || ! hash_equals($attendu, $recu)) {
             throw ErreurApi::une(
                 'ERR_INVALID_NETWORK_TOKEN',
                 null,
                 'Cette route est réservée aux bibliothèques du réseau.',
                 401,
+                // En-tête standard d'une 401 : il indique la méthode d'authentification attendue.
                 ['WWW-Authenticate' => 'Bearer'],
             );
         }

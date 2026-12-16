@@ -14,6 +14,8 @@ class ConvertirAdressesImportees implements ShouldQueue
 {
     use Queueable;
 
+    // Avec un id : seulement les adresses de ce membre (juste après son import).
+    // Sans id (null) : tous les membres (passage de chaque heure).
     public function __construct(public ?int $utilisateurId = null) {}
 
     public function handle(ConversionAdresses $conversion): void

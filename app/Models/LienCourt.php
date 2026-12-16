@@ -17,6 +17,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $masque_le
  */
 #[Fillable(['slug', 'utilisateur_id', 'collection_id', 'adresse_id', 'passage', 'visites', 'expire_le', 'masque_le'])]
+// Un lien court vise UNE chose : collection_id ou adresse_id est rempli, l'autre est null.
+// utilisateur_id est null pour un lien créé par un visiteur.
 class LienCourt extends Model
 {
     /** @use HasFactory<LienCourtFactory> */
@@ -30,6 +32,7 @@ class LienCourt extends Model
 
     protected function casts(): array
     {
+        // expire_le en datetime : on peut écrire $lien->expire_le->isPast().
         return ['visites' => 'integer', 'expire_le' => 'datetime', 'masque_le' => 'datetime'];
     }
 

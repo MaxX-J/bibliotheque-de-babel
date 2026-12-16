@@ -16,7 +16,9 @@ class CreerAnnotationRequest extends RequeteApi
         return [
             'adresse' => ['required', 'string'],
             'bibliotheque' => ['nullable', 'string'],
+            // max:2000 sur une chaîne = 2 000 caractères au plus.
             'contenu' => ['required', 'string', 'max:2000'],
+            // boolean:strict : seulement true ou false en JSON, pas "1", "oui" ou 0.
             'est_publique' => ['required', 'boolean:strict'],
         ];
     }

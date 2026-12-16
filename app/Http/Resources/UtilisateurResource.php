@@ -18,6 +18,8 @@ class UtilisateurResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        // Jamais le hash du mot de passe ni la date de suspension : la Resource liste
+        // exactement ce qui sort.
         return [
             'id' => (string) $this->id,
             'pseudo' => $this->pseudo,

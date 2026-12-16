@@ -14,6 +14,8 @@ class IdentiteController extends Controller
 {
     public function __invoke(Moteur $moteur): JsonResponse
     {
+        // Les pairs appellent cette route pour savoir qui nous sommes. Si l'empreinte de
+        // notre clé change, ils savent que nos adresses ne désignent plus les mêmes pages.
         $locale = Bibliotheque::locale();
 
         return response()->json([

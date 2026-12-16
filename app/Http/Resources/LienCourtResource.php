@@ -22,6 +22,7 @@ class LienCourtResource extends JsonResource
     {
         return [
             'slug' => $this->slug,
+            // Un lien vise soit une collection, soit une adresse (page ou livre).
             'cible' => $this->collection_id !== null
                 ? ['type' => 'collection', 'id' => (string) $this->collection_id]
                 : self::cibleAdresse($this->adresse),
@@ -37,12 +38,14 @@ class LienCourtResource extends JsonResource
      *
      * @return array{type: string, bibliotheque: string, adresse: string, niveau: string}
      */
+    // static : réutilisée par LienCourtController::show sans créer de Resource.
     public static function cibleAdresse(Adresse $adresse): array
     {
         return [
             'type' => 'adresse',
             'bibliotheque' => $adresse->bibliotheque->identifiant,
             'adresse' => $adresse->ecriture(),
+            // « page » ou « livre », pour que le front sache quoi ouvrir.
             'niveau' => $adresse->valeur()->niveau(),
         ];
     }

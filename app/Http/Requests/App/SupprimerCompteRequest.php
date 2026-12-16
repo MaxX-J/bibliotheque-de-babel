@@ -13,6 +13,7 @@ class SupprimerCompteRequest extends RequeteApi
 
     public function rules(): array
     {
+        // Le mot de passe est redemandé : il est vérifié dans CompteController::supprimer.
         return ['mot_de_passe' => ['required', 'string']];
     }
 }

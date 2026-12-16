@@ -12,6 +12,8 @@ final readonly class ResultatValidation
     /**
      * @param  list<Erreur>  $erreurs
      */
+    // Constructeur privé : on crée un résultat avec valide() ou refusee(), jamais incohérent
+    // (une adresse ET des erreurs à la fois).
     private function __construct(
         public ?Adresse $adresse,
         public array $erreurs,

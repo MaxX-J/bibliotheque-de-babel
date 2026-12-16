@@ -22,6 +22,7 @@ class ListTextesBannis extends ListRecords
             Action::make('declarer')
                 ->label('Déclarer un texte banni')
                 ->icon(Heroicon::OutlinedPlus)
+                // Le formulaire de la fenêtre : un texte obligatoire et un motif facultatif.
                 ->schema([
                     Textarea::make('texte')->label('Texte à bannir')->required()->rows(4)
                         ->helperText('Il sera normalisé (minuscules, sans accents ni ponctuation hors virgule et point).'),
@@ -40,6 +41,7 @@ class ListTextesBannis extends ListRecords
                 ->icon(Heroicon::OutlinedArrowDownTray)
                 ->color('gray')
                 ->action(function () {
+                    // Artisan::call lance la commande depuis le code ; Artisan::output() lit ce qu'elle a affiché.
                     $code = Artisan::call('bibliotheque:relever-textes-bannis');
                     $sortie = trim(Artisan::output());
 

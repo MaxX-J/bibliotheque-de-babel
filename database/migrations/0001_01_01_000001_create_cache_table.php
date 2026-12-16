@@ -11,12 +11,15 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // La table du cache (CACHE_STORE=database) : c'est là que vit l'état des recherches réseau,
+        // partagé entre le serveur web et le worker.
         Schema::create('cache', function (Blueprint $table) {
             $table->string('key')->primary();
             $table->mediumText('value');
             $table->bigInteger('expiration')->index();
         });
 
+        // Les verrous du cache (utilisés par withoutOverlapping et ShouldBeUnique).
         Schema::create('cache_locks', function (Blueprint $table) {
             $table->string('key')->primary();
             $table->string('owner');

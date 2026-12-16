@@ -15,6 +15,8 @@ class CreerMarquePageRequest extends RequeteApi
     {
         return [
             'adresse' => ['required', 'string'],
+            // nullable : absent ou null = notre bibliothèque. L'adresse elle-même est validée
+            // ensuite par PageDesignee (règles du contrat, erreurs précises par champ).
             'bibliotheque' => ['nullable', 'string'],
             'titre' => ['nullable', 'string', 'max:100'],
         ];

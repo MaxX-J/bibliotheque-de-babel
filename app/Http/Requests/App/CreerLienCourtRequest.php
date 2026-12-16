@@ -14,7 +14,9 @@ class CreerLienCourtRequest extends RequeteApi
     {
         return [
             'cible' => ['required', 'array'],
+            // La notation pointée valide les champs d'un objet imbriqué : { "cible": { "type": … } }.
             'cible.type' => ['required', 'string', 'in:adresse,collection'],
+            // required_if : l'adresse n'est obligatoire que si la cible est une adresse.
             'cible.adresse' => ['required_if:cible.type,adresse', 'string'],
             'cible.bibliotheque' => ['nullable', 'string'],
             'cible.id' => ['required_if:cible.type,collection', 'string'],
@@ -26,6 +28,7 @@ class CreerLienCourtRequest extends RequeteApi
     /**
      * @return array<string, string>
      */
+    // messages() remplace les messages anglais de Laravel par ceux de l'interface, en français.
     public function messages(): array
     {
         return [

@@ -13,10 +13,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $a_convertir
  */
 #[Fillable(['collection_id', 'position', 'adresse_id', 'a_convertir'])]
+// La table de liaison collection <-> adresse, avec une position (l'ordre des pages).
+// Une même adresse peut revenir plusieurs fois, à des positions différentes.
 class CollectionPage extends Model
 {
+    // Pas de colonnes cree_le / maj_le dans cette table.
     public $timestamps = false;
 
+    // Pas d'id auto-incrémenté : la clé est le couple (collection_id, position),
+    // que CollectionController réécrit en entier à chaque changement.
     public $incrementing = false;
 
     protected $primaryKey = null;

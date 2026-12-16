@@ -20,6 +20,7 @@ class ListBibliotheques extends ListRecords
                 ->label('S\'annoncer à l\'annuaire')
                 ->icon(Heroicon::OutlinedArrowPath)
                 ->action(function () {
+                    // Le même travail que le planificateur, à la demande de l'administrateur.
                     $code = Artisan::call('bibliotheque:annoncer');
                     $sortie = trim(preg_replace('/\s+/', ' ', Artisan::output()));
 

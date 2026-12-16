@@ -36,6 +36,7 @@ class SignalementResource extends Resource
 
     protected static ?int $navigationSort = 2;
 
+    // Le petit nombre à côté de « Signalements » dans le menu : ceux en attente.
     public static function getNavigationBadge(): ?string
     {
         $enAttente = Signalement::query()->where('statut', 'en_attente')->count();
@@ -49,6 +50,7 @@ class SignalementResource extends Resource
             ->defaultSort('cree_le', 'desc')
             ->columns([
                 TextColumn::make('type')->label('Contenu')->badge()
+                    // getStateUsing : une colonne calculée en PHP, qui n'existe pas dans la table.
                     ->getStateUsing(fn (Signalement $record) => match (true) {
                         $record->annotation_id !== null => 'annotation',
                         $record->collection_id !== null => 'collection',
@@ -73,6 +75,7 @@ class SignalementResource extends Resource
             ->filters([
                 SelectFilter::make('statut')
                     ->options(['en_attente' => 'En attente', 'traite' => 'Traité', 'rejete' => 'Rejeté'])
+                    // Par défaut, la liste montre les signalements à traiter.
                     ->default('en_attente'),
             ])
             ->recordActions([
@@ -85,6 +88,7 @@ class SignalementResource extends Resource
                         ->modalDescription('Le contenu n\'est plus montré au public. Les autres signalements en attente sur ce contenu sont traités avec celui-ci.')
                         ->visible(fn (Signalement $record) => Signalements::cible($record)?->masque_le === null)
                         ->action(function (Signalement $record) {
+                            // app(...) : demande au conteneur de Laravel une instance du service.
                             app(Signalements::class)->masquer($record, auth()->user());
                             Notification::make()->title('Contenu masqué.')->success()->send();
                         }),

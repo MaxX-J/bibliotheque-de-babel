@@ -27,18 +27,23 @@ final class ExportCompte
     public function exporter(Utilisateur $membre): array
     {
         $collections = Collection::query()->where('utilisateur_id', $membre->id)->orderBy('id')->get();
+        // flip() inverse clés et valeurs : [12 => 0, 15 => 1]. Un lien court vers une collection
+        // s'écrit avec la position de la collection dans le fichier, pas avec notre id interne.
         $indices = $collections->pluck('id')->flip();
 
         return [
             'format' => self::FORMAT,
             'exporte_le' => now()->toIso8601String(),
             'bibliotheque' => Bibliotheque::locale()->identifiant,
+            // Jamais le mot de passe, même haché.
             'profil' => [
                 'pseudo' => $membre->pseudo,
                 'email' => $membre->email,
                 'cree_le' => $membre->cree_le->toIso8601String(),
             ],
             'marque_pages' => MarquePage::query()->with('adresse.bibliotheque')->where('utilisateur_id', $membre->id)->orderBy('id')->get()
+                // Chaque adresse part avec l'identifiant de sa bibliothèque : sans elle, une adresse
+                // ne veut rien dire ailleurs.
                 ->map(fn (MarquePage $m) => self::page($m->adresse) + [
                     'titre' => $m->titre,
                     'cree_le' => $m->cree_le->toIso8601String(),

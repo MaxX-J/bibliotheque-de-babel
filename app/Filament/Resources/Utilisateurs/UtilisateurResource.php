@@ -23,6 +23,8 @@ use RuntimeException;
  * Les comptes (A1 voir et filtrer, A2 suspendre, rétablir ou supprimer, A3 promouvoir).
  * Pas de création ni de modification ici : un membre s'inscrit lui-même.
  */
+// Une Resource Filament = un écran d'administration pour un modèle (ici Utilisateur) :
+// un tableau avec colonnes, filtres et actions, construit en PHP, sans HTML à écrire.
 class UtilisateurResource extends Resource
 {
     protected static ?string $model = Utilisateur::class;
@@ -44,6 +46,7 @@ class UtilisateurResource extends Resource
         return $table
             ->defaultSort('cree_le', 'desc')
             ->columns([
+                // searchable : champ de recherche ; sortable : tri en cliquant sur l'en-tête.
                 TextColumn::make('pseudo')->searchable()->sortable(),
                 TextColumn::make('email')->searchable()->sortable()->copyable(),
                 TextColumn::make('role')->label('Rôle')->badge()
@@ -55,6 +58,7 @@ class UtilisateurResource extends Resource
             ])
             ->filters([
                 SelectFilter::make('role')->label('Rôle')->options(['membre' => 'Membre', 'admin' => 'Administrateur']),
+                // Filtre à trois choix : tous, oui, non. queries() dit quel where ajouter pour chacun.
                 TernaryFilter::make('suspendu')->label('Suspendu')
                     ->queries(
                         true: fn (Builder $q) => $q->whereNotNull('suspendu_le'),
@@ -67,8 +71,10 @@ class UtilisateurResource extends Resource
                         ->label('Suspendre')
                         ->icon(Heroicon::OutlinedNoSymbol)
                         ->color('danger')
+                        // Une fenêtre de confirmation avant une action dangereuse.
                         ->requiresConfirmation()
                         ->modalDescription('Le compte ne pourra plus se connecter, et ses sessions ouvertes sont fermées.')
+                        // Un administrateur ne peut pas se suspendre lui-même. is() compare deux modèles (même table, même id).
                         ->visible(fn (Utilisateur $record) => ! $record->estSuspendu() && ! $record->is(auth()->user()))
                         ->action(fn (Utilisateur $record) => self::agir(fn (Comptes $c) => $c->suspendre($record, auth()->user()), 'Compte suspendu.')),
                     Action::make('retablir')
@@ -99,6 +105,8 @@ class UtilisateurResource extends Resource
     /**
      * @param  callable(Comptes): void  $action
      */
+    // Le travail est dans App\Administration\Comptes ; ici on affiche seulement une notification
+    // de réussite ou l'erreur levée (par exemple : un administrateur qui voudrait se supprimer lui-même).
     private static function agir(callable $action, string $succes): void
     {
         try {
@@ -109,6 +117,7 @@ class UtilisateurResource extends Resource
         }
     }
 
+    // Pas de bouton « Créer » : les comptes se créent par l'inscription.
     public static function canCreate(): bool
     {
         return false;

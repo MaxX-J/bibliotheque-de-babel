@@ -11,6 +11,8 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // La file d'attente (QUEUE_CONNECTION=database) : chaque dispatch() ajoute une ligne,
+        // que « php artisan queue:work » reprend et exécute.
         Schema::create('jobs', function (Blueprint $table) {
             $table->id();
             $table->string('queue')->index();
@@ -34,6 +36,7 @@ return new class extends Migration
             $table->integer('finished_at')->nullable();
         });
 
+        // Les tâches qui ont échoué, pour les relire ou les relancer (php artisan queue:retry).
         Schema::create('failed_jobs', function (Blueprint $table) {
             $table->id();
             $table->string('uuid')->unique();

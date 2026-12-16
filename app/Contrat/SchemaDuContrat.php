@@ -16,6 +16,7 @@ final class SchemaDuContrat
 {
     private const ID = 'https://babel.contrat/openapi.json';
 
+    // static : le fichier openapi.yaml n'est lu et préparé qu'une fois par processus.
     private static ?Validator $validateur = null;
 
     /**
@@ -27,6 +28,7 @@ final class SchemaDuContrat
         $validateur = self::validateur();
         $validateur->setMaxErrors($maxErreurs);
 
+        // On valide contre un schéma nommé du contrat, par exemple #/components/schemas/Collection.
         $resultat = $validateur->validate($donnees, (object) ['$ref' => self::ID.'#/components/schemas/'.$schema]);
 
         if ($resultat->isValid()) {
@@ -58,6 +60,8 @@ final class SchemaDuContrat
     /**
      * @param  list<array{champ: string|null, message: string}>  $erreurs
      */
+    // Les erreurs forment un arbre : on ne garde que les feuilles, les erreurs précises.
+    // Fonction récursive (elle s'appelle elle-même pour chaque sous-erreur).
     private static function feuilles(ValidationError $erreur, array &$erreurs): void
     {
         if ($erreur->subErrors() === []) {
@@ -77,6 +81,7 @@ final class SchemaDuContrat
     private static function validateur(): Validator
     {
         if (self::$validateur === null) {
+            // YAML -> tableau PHP -> JSON -> objets : le validateur JSON Schema veut des objets.
             $document = json_decode(json_encode(Yaml::parseFile(base_path('docs/openapi.yaml')), JSON_THROW_ON_ERROR), false, flags: JSON_THROW_ON_ERROR);
 
             $validateur = new Validator;

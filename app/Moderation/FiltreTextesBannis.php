@@ -18,6 +18,8 @@ use Illuminate\Support\Str;
  * Une page qu'on ne peut pas lire (bibliothèque inconnue ou qui ne répond pas) n'est pas
  * vérifiée : elle reste montrée, comme toute page tant qu'on n'y a pas trouvé de texte banni.
  */
+// Retire d'une liste de pages venant d'un pair celles qui contiennent un de NOS textes
+// bannis appliqués. Rien n'est enregistré : on filtre au moment de l'affichage.
 final class FiltreTextesBannis
 {
     public function __construct(
@@ -31,6 +33,7 @@ final class FiltreTextesBannis
      */
     public function filtrer(array $pages): array
     {
+        // pluck('texte') : seulement la colonne texte, en simple liste PHP.
         $textes = TexteBanni::query()->where('statut', 'applique')->pluck('texte')->all();
 
         if ($textes === [] || $pages === []) {
@@ -38,6 +41,7 @@ final class FiltreTextesBannis
         }
 
         $lues = [];
+        // On regroupe par bibliothèque pour lire toutes ses pages en un seul appel (POST /lectures).
         foreach (collect($pages)->groupBy('bibliotheque') as $identifiant => $groupe) {
             $adresses = $groupe->pluck('adresse')->unique()->filter(fn (string $a) => Validation::valider($a)->niveau() === 'page')->map(fn (string $a): string => $a)->values()->all();
             $lues[$identifiant] = $this->lire((string) $identifiant, $adresses);
@@ -46,6 +50,8 @@ final class FiltreTextesBannis
         return array_values(array_filter($pages, function (array $page) use ($lues, $textes) {
             $texte = $lues[$page['bibliotheque']][$page['adresse']] ?? null;
 
+            // Str::contains avec un tableau : vrai si le texte contient AU MOINS un des textes bannis.
+            // Une page qu'on n'a pas pu lire (pair muet) est gardée.
             return $texte === null || ! Str::contains($texte, $textes);
         }));
     }

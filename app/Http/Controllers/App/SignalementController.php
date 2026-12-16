@@ -27,12 +27,15 @@ class SignalementController extends Controller
      */
     public function store(CreerSignalementRequest $request): JsonResponse
     {
+        // null pour un visiteur : un visiteur peut signaler, le signalement n'a alors pas d'auteur.
         $auteur = Lecteur::depuis($request);
         $donnees = $request->validated();
 
+        // Par exemple ['annotation_id' => 12] : la colonne à remplir selon le type de contenu.
         $colonne = self::cible($donnees['cible']['type'], $donnees['cible']['id']);
 
         if ($auteur !== null) {
+            // where($colonne) avec un tableau : WHERE annotation_id = 12 (par exemple).
             $existant = Signalement::query()->where('auteur_id', $auteur->id)->where($colonne)->first();
 
             if ($existant !== null) {
@@ -40,12 +43,14 @@ class SignalementController extends Controller
             }
         }
 
+        // ?-> (nullsafe) : $auteur?->id vaut null si $auteur est null, sans erreur.
         $signalement = Signalement::query()->create($colonne + [
             'auteur_id' => $auteur?->id,
             'motif' => $donnees['motif'],
             'statut' => 'en_attente',
         ]);
 
+        // refresh() relit la ligne : le statut et la date par défaut viennent de la base.
         return (new SignalementResource($signalement->refresh()))->response()->setStatusCode(201);
     }
 
@@ -81,6 +86,9 @@ class SignalementController extends Controller
     {
         $introuvable = ErreurApi::introuvable('id', 'Ce contenu n\'existe pas ou n\'est pas publié.');
 
+        // match : comme un switch, mais strict (===) et qui renvoie une valeur.
+        // Chaque cible n'est signalable que si elle est publiée et pas masquée.
+        // find(...)?->id donne null si rien n'est trouvé, et ?? throw lève alors la 404.
         return match ($type) {
             'annotation' => ['annotation_id' => (ctype_digit($id)
                 ? Annotation::query()->where('est_publique', true)->whereNull('masque_le')->find($id)?->id
@@ -90,6 +98,7 @@ class SignalementController extends Controller
                 : null) ?? throw $introuvable],
             'lien_court' => ['lien_court_id' => LienCourt::query()->where('slug', $id)->whereNull('masque_le')->value('id')
                 ?? throw $introuvable],
+            // Ne devrait pas arriver : CreerSignalementRequest n'accepte que ces trois types.
             default => throw $introuvable,
         };
     }

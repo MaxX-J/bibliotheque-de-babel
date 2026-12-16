@@ -11,6 +11,8 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // La table de Sanctum : un jeton d'API par ligne. On n'y stocke que le HASH (SHA-256) du
+        // jeton ; le jeton en clair n'est donné qu'une fois, à la connexion.
         Schema::create('personal_access_tokens', function (Blueprint $table) {
             $table->id();
             $table->morphs('tokenable');

@@ -23,6 +23,8 @@ class Vote extends Model
 
     public $incrementing = false;
 
+    // Pas d'id : la clé primaire est le couple (utilisateur_id, adresse_id), un vote par
+    // membre et par page. C'est elle qu'utilise l'upsert de VoteController.
     protected $primaryKey = null;
 
     protected function casts(): array

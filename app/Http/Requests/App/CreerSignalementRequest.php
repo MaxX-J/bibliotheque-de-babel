@@ -13,6 +13,7 @@ class CreerSignalementRequest extends RequeteApi
     {
         return [
             'cible' => ['required', 'array'],
+            // in: : la valeur doit faire partie de cette liste (on ne signale jamais une page).
             'cible.type' => ['required', 'string', 'in:annotation,collection,lien_court'],
             'cible.id' => ['required', 'string'],
             'motif' => ['required', 'string', 'max:500'],

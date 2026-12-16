@@ -4,6 +4,14 @@ use App\Jobs\ConvertirAdressesImportees;
 use App\Jobs\ReverifierPublications;
 use Illuminate\Support\Facades\Schedule;
 
+/*
+| Le planificateur (scheduler) : les tâches répétées de la bibliothèque.
+| En production, une seule ligne cron lance « php artisan schedule:run » chaque minute,
+| et Laravel décide lui-même quelles tâches de cette liste doivent tourner.
+| withoutOverlapping() : si la tâche précédente n'est pas finie, on n'en relance pas une autre.
+| Schedule::command lance une commande Artisan ; Schedule::job dépose un job dans la file.
+*/
+
 // S'annoncer à l'annuaire toutes les 5 minutes : un pair est en ligne s'il s'est annoncé
 // depuis moins de 15 minutes. Pendant le développement : php artisan schedule:work.
 Schedule::command('bibliotheque:annoncer')->everyFiveMinutes()->withoutOverlapping();

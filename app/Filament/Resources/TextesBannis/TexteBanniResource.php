@@ -53,9 +53,11 @@ class TexteBanniResource extends Resource
 
         return $table
             ->defaultSort('cree_le', 'desc')
+            // with('origine') : la bibliothèque d'origine de chaque ligne en une seule requête (anti N+1).
             ->modifyQueryUsing(fn (Builder $query) => $query->with('origine'))
             ->columns([
                 TextColumn::make('texte')->wrap()->limit(160)->searchable(),
+                // La notation pointée suit la relation : origine -> identifiant.
                 TextColumn::make('origine.identifiant')->label('Banni par')->badge()
                     ->color(fn (TexteBanni $record) => $locale($record) ? 'primary' : 'gray'),
                 TextColumn::make('statut')->badge()
@@ -85,6 +87,8 @@ class TexteBanniResource extends Resource
             ])
             ->recordActions([
                 ActionGroup::make([
+                    // Les actions changent selon le statut (visible) : appliquer, rejeter une proposition,
+                    // ou lever un bannissement.
                     Action::make('appliquer')
                         ->label('Appliquer chez nous')
                         ->icon(Heroicon::OutlinedCheck)

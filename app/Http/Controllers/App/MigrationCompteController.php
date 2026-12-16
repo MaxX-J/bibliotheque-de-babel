@@ -19,6 +19,8 @@ class MigrationCompteController extends Controller
      */
     public function exporter(Request $request, ExportCompte $export): JsonResponse
     {
+        // Content-Disposition: attachment : le navigateur télécharge un fichier au lieu de
+        // l'afficher. Les options JSON gardent les accents et les / lisibles dans le fichier.
         return response()->json($export->exporter($request->user()), 200, [
             'Content-Disposition' => 'attachment; filename="'.ExportCompte::nomDeFichier().'"',
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -30,6 +32,8 @@ class MigrationCompteController extends Controller
      */
     public function importer(Request $request, ImportCompte $import): JsonResponse
     {
+        // getContent() : le corps brut de la requête (le fichier JSON exporté ailleurs).
+        // 202 : la conversion des adresses des autres bibliothèques continue en arrière-plan (job).
         return response()->json($import->importer($request->user(), $request->getContent()), 202);
     }
 
@@ -38,6 +42,7 @@ class MigrationCompteController extends Controller
      */
     public function etat(Request $request): JsonResponse
     {
+        // Le front interroge cette route pour afficher la progression de la conversion.
         return response()->json(ConversionAdresses::etat($request->user()->id));
     }
 }

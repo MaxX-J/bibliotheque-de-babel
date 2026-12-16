@@ -18,6 +18,7 @@ class ModifierCollectionRequest extends RequeteSurUneCollection
         ];
     }
 
+    // Un PATCH sans aucun champ à changer est refusé (422).
     protected function passedValidation(): void
     {
         if (! $this->hasAny(['nom', 'description', 'est_publique'])) {

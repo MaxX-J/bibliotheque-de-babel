@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\App;
 
+// Un trait : ces messages en français servent à plusieurs FormRequest (créer et modifier une annotation).
+// La clé « champ.règle » désigne le message affiché quand cette règle échoue sur ce champ.
 trait MessagesDesAnnotations
 {
     /**

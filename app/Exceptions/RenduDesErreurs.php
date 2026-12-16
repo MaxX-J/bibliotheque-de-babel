@@ -19,12 +19,17 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * Seules les routes de l'API sont concernées. Une CleInvalide du moteur n'est pas traduite :
  * c'est une erreur d'installation, elle remonte en 500.
  */
+// Traduit les exceptions de Laravel au format d'erreur du contrat. Appelée une fois
+// dans bootstrap/app.php (withExceptions). Chaque render() ne s'applique qu'à l'API :
+// ailleurs (back-office) on renvoie null, et Laravel garde son rendu habituel.
 class RenduDesErreurs
 {
     public static function enregistrer(Exceptions $exceptions): void
     {
+        // Sur /api/*, toujours du JSON, jamais une page d'erreur HTML.
         $exceptions->shouldRenderJsonWhen(fn (Request $request) => self::estApi($request) || $request->expectsJson());
 
+        // Une adresse refusée par le moteur : 404 si elle est hors limites, 422 si mal écrite.
         $exceptions->render(function (ErreurMoteur $e, Request $request) {
             if (! self::estApi($request)) {
                 return null;
@@ -33,6 +38,8 @@ class RenduDesErreurs
             return ErreurApi::depuisListe($e->versTableau())->render();
         });
 
+        // Une FormRequest a échoué : une erreur ERR_INVALID_PARAMETER par champ, en 422.
+        // $e->errors() donne [champ => [messages…]] ; on garde le premier message de chaque champ.
         $exceptions->render(function (ValidationException $e, Request $request) {
             if (! self::estApi($request)) {
                 return null;
@@ -46,6 +53,7 @@ class RenduDesErreurs
             return (new ErreurApi($erreurs, 422))->render();
         });
 
+        // auth:sanctum n'a pas trouvé de jeton valide : 401.
         $exceptions->render(function (AuthenticationException $e, Request $request) {
             if (! self::estApi($request)) {
                 return null;
@@ -54,6 +62,7 @@ class RenduDesErreurs
             return ErreurApi::une('ERR_UNAUTHENTICATED', null, 'Connexion requise : jeton absent ou invalide.', 401)->render();
         });
 
+        // Limite de débit dépassée (throttle) : 429, avec Retry-After en secondes.
         $exceptions->render(function (ThrottleRequestsException $e, Request $request) {
             if (! self::estApi($request)) {
                 return null;
@@ -70,6 +79,7 @@ class RenduDesErreurs
             )->render();
         });
 
+        // Une route qui existe, mais pas avec cette méthode HTTP (DELETE au lieu de GET…).
         $exceptions->render(function (MethodNotAllowedHttpException $e, Request $request) {
             if (! self::estApi($request)) {
                 return null;
@@ -89,6 +99,7 @@ class RenduDesErreurs
         });
 
         // Couvre aussi ModelNotFoundException, que Laravel convertit en NotFoundHttpException.
+        // Une URL qui ne correspond à aucune route.
         $exceptions->render(function (NotFoundHttpException $e, Request $request) {
             if (! self::estApi($request)) {
                 return null;

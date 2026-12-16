@@ -25,9 +25,12 @@ class DecouverteController extends Controller
     public function collections(Request $request): JsonResponse
     {
         $pagination = Pagination::depuis($request);
+        // visiblesDuPublic() est un scope local du modèle Collection :
+        // WHERE est_publique = true AND masque_le IS NULL, écrit une seule fois et réutilisé.
         $requete = Collection::query()->visiblesDuPublic();
 
         $collections = (clone $requete)
+            // Le nombre de pages que le public voit (sans les pages bannies).
             ->withCount('pagesMontrees')
             ->orderByDesc('maj_le')
             ->orderByDesc('id')
@@ -49,6 +52,7 @@ class DecouverteController extends Controller
      */
     public function collection(string $id): JsonResponse
     {
+        // Privée, masquée ou inexistante : find() renvoie null dans les trois cas, donc la même 404.
         $collection = ctype_digit($id) ? Collection::query()->visiblesDuPublic()->find($id) : null;
 
         if ($collection === null) {
@@ -64,12 +68,18 @@ class DecouverteController extends Controller
      */
     public function pagesPopulaires(Request $request): JsonResponse
     {
+        // Une seule liste (pas de lots) : seulement ?taille=, borné par le contrat.
         $taille = Pagination::taille($request);
 
+        // Une requête qui calcule le score de chaque page en SQL : somme des votes
+        // + nombre de marque-pages (sous-requêtes), puis tri et limite côté base.
         $pages = Popularite::adressesAvecScore()
             ->with('bibliotheque')
+            // Seulement des pages (un livre n'a pas de numéro de page).
             ->whereNotNull('adresses.page')
             ->whereNull('adresses.texte_banni_id')
+            // tap() applique une fonction à la requête ; (...) transforme la méthode en fonction.
+            // scorePositif garde les pages dont le score est supérieur à 0.
             ->tap(Popularite::scorePositif(...))
             ->orderByDesc('score')
             ->orderBy('adresses.id')
@@ -80,6 +90,7 @@ class DecouverteController extends Controller
             'elements' => $pages->map(fn (Adresse $adresse) => [
                 'bibliotheque' => $adresse->bibliotheque->identifiant,
                 'adresse' => $adresse->ecriture(),
+                // score n'est pas une colonne de la table : c'est l'alias calculé par la requête.
                 'score' => (int) $adresse->getAttribute('score'),
             ])->all(),
         ]);

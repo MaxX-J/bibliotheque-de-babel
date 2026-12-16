@@ -27,9 +27,12 @@ class RechercheController extends Controller
      */
     public function chercher(Request $request, Recherche $recherche): JsonResponse
     {
+        // Le service Recherche valide le texte et le mode, puis demande au moteur l'adresse
+        // où ce texte apparaît. Même code que la porte réseau (B2).
         $resultat = $recherche->chercher($request->input('texte'), $request->input('mode'));
         self::garder(Lecteur::depuis($request), $resultat['texte_normalise'], $resultat['mode'], 'locale');
 
+        // L'opérateur + sur deux tableaux les fusionne : on ajoute la clé bibliotheque en tête.
         return response()->json(['bibliotheque' => Bibliotheque::locale()->identifiant] + $resultat);
     }
 
@@ -39,6 +42,7 @@ class RechercheController extends Controller
      */
     public static function garder(?Utilisateur $membre, string $texte, string $mode, string $portee): void
     {
+        // Les statistiques ne gardent qu'un compteur par jour, rien sur le visiteur.
         ActiviteJour::compter('recherches');
 
         // L'historique ne connaît que les modes de l'interface (V5) : le mode page sert à l'import.
@@ -58,6 +62,7 @@ class RechercheController extends Controller
     public function historique(Request $request): JsonResponse
     {
         $pagination = Pagination::depuis($request);
+        // Seulement l'historique du membre connecté.
         $requete = RechercheEnregistree::query()->where('utilisateur_id', $request->user()->id);
 
         $recherches = (clone $requete)
@@ -80,6 +85,7 @@ class RechercheController extends Controller
      */
     public function vider(Request $request): Response
     {
+        // Un seul DELETE SQL pour tout l'historique du membre.
         RechercheEnregistree::query()->where('utilisateur_id', $request->user()->id)->delete();
 
         return response()->noContent();
@@ -90,10 +96,13 @@ class RechercheController extends Controller
      */
     public function effacer(Request $request, string $id): Response
     {
+        // ctype_digit : l'id doit être un nombre, sinon 404 sans requête SQL.
+        // Le where sur utilisateur_id fait qu'une recherche d'un autre membre donne aussi 404.
         $recherche = ctype_digit($id)
             ? RechercheEnregistree::query()->where('utilisateur_id', $request->user()->id)->find($id)
             : null;
 
+        // ?? throw : lève l'erreur si $recherche vaut null, sinon supprime.
         ($recherche ?? throw ErreurApi::introuvable('id', 'Cette recherche n\'existe pas.'))->delete();
 
         return response()->noContent();

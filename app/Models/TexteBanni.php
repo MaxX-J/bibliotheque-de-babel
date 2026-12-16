@@ -16,6 +16,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $decide_le
  */
 #[Fillable(['texte', 'empreinte', 'motif', 'origine_id', 'statut', 'decide_le'])]
+// Un texte banni : par nous (origine = notre bibliothèque) ou relevé chez un pair.
+// statut : propose (relevé, en attente), applique, ou rejete. Seul « applique » masque
+// ce que nos membres ont publié sur les pages qui le contiennent.
 class TexteBanni extends Model
 {
     /** @use HasFactory<TexteBanniFactory> */
@@ -35,6 +38,7 @@ class TexteBanni extends Model
     /** @return BelongsTo<Bibliotheque, $this> */
     public function origine(): BelongsTo
     {
+        // La colonne ne s'appelle pas bibliotheque_id : on donne son nom en 2e argument.
         return $this->belongsTo(Bibliotheque::class, 'origine_id');
     }
 }

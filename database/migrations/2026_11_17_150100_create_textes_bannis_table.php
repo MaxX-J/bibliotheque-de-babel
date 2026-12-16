@@ -19,6 +19,8 @@ return new class extends Migration
             $table->text('texte');
             $table->char('empreinte', 64)->unique();
             $table->text('motif')->nullable();
+            // foreignId + constrained : une colonne et une vraie clé étrangère vers bibliotheques.id.
+            // La base refuse une origine qui n'existe pas.
             $table->foreignId('origine_id')->constrained('bibliotheques');
             $table->enum('statut', ['propose', 'applique', 'rejete']);
             $table->timestamp('decide_le')->nullable();

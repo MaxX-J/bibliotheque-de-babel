@@ -131,6 +131,20 @@ class RechercheReseauTest extends TestCase
         });
     }
 
+    public function test_avec_le_cache_en_base_la_recherche_se_termine(): void
+    {
+        // Le cache de production (CACHE_STORE=database) : increment() renvoie false sur une
+        // clé absente, contrairement au cache array des autres tests.
+        config(['cache.default' => 'database']);
+
+        $this->lancer()->assertStatus(202);
+
+        $this->getJson('/api/v1/app/recherches-reseau/'.self::ID)
+            ->assertOk()
+            ->assertJsonPath('etat', 'terminee')
+            ->assertJsonCount(3, 'resultats');
+    }
+
     public function test_reverb_eteint_n_empeche_pas_la_recherche_de_se_terminer(): void
     {
         // Ce que fait le diffuseur Reverb quand le serveur WebSocket ne répond pas.

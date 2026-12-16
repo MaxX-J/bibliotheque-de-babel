@@ -13,6 +13,7 @@ class ModifierCompteRequest extends RequeteApi
 {
     use MessagesDuCompte;
 
+    // Appelée AVANT les règles : un corps sans aucun champ à modifier est refusé tout de suite.
     protected function prepareForValidation(): void
     {
         if (! $this->hasAny(['pseudo', 'email', 'mot_de_passe'])) {
@@ -26,6 +27,7 @@ class ModifierCompteRequest extends RequeteApi
             'pseudo' => ['sometimes', 'filled', 'string', 'min:1', 'max:30'],
             'email' => ['sometimes', 'filled', 'string', 'email', 'max:255'],
             'mot_de_passe' => ['sometimes', 'filled', 'string', 'min:8'],
+            // required_with : obligatoire dès que l'email ou le mot de passe est envoyé.
             'mot_de_passe_actuel' => ['required_with:email,mot_de_passe', 'string'],
         ];
     }

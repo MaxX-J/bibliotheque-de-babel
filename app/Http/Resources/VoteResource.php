@@ -22,6 +22,7 @@ class VoteResource extends JsonResource
         return [
             'bibliotheque' => $this->adresse->bibliotheque->identifiant,
             'adresse' => $this->adresse->ecriture(),
+            // 1 ou -1 (entier grâce au cast du modèle Vote).
             'valeur' => $this->valeur,
             'cree_le' => $this->cree_le->toIso8601String(),
         ];
