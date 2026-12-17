@@ -18,6 +18,7 @@ class CreerAdministrateur extends Command
 {
     public function handle(): int
     {
+        // argument('email') : la valeur passée après le nom de la commande.
         $email = Str::lower($this->argument('email'));
 
         if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
@@ -29,12 +30,14 @@ class CreerAdministrateur extends Command
         $compte = Utilisateur::query()->where('email', $email)->first();
 
         if ($compte !== null) {
+            // Le compte existe : on le promeut (et on lève une éventuelle suspension).
             $compte->forceFill(['role' => 'admin', 'suspendu_le' => null])->save();
             $this->components->info("Le compte « {$compte->pseudo} » est maintenant administrateur.");
 
             return self::SUCCESS;
         }
 
+        // Sans --pseudo, la partie de l'email avant le @.
         $pseudo = $this->option('pseudo') ?: Str::before($email, '@');
 
         if (Utilisateur::query()->where('pseudo', $pseudo)->exists() || mb_strlen($pseudo) > 30) {
@@ -43,6 +46,8 @@ class CreerAdministrateur extends Command
             return self::FAILURE;
         }
 
+        // secret() : la saisie ne s'affiche pas à l'écran, et le mot de passe ne passe jamais
+        // par la ligne de commande (il serait gardé dans l'historique du terminal).
         $motDePasse = (string) $this->secret('Mot de passe (8 caractères au moins)');
 
         if (mb_strlen($motDePasse) < 8 || $motDePasse !== (string) $this->secret('Le même, encore une fois')) {
@@ -54,6 +59,7 @@ class CreerAdministrateur extends Command
         Utilisateur::query()->create([
             'pseudo' => $pseudo,
             'email' => $email,
+            // Haché par le cast « hashed » du modèle avant l'enregistrement.
             'mot_de_passe_hache' => $motDePasse,
             'role' => 'admin',
         ]);

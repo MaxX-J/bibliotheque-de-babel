@@ -25,8 +25,10 @@ final class Normalisation
     public static function normaliser(string $texte): string
     {
         $texte = self::etapesUnATrois($texte);
+        // 4. Deux espaces ou plus deviennent une seule.
         $texte = preg_replace('/ {2,}/', ' ', $texte);
 
+        // 5. Retirer les espaces du début et de la fin.
         return trim($texte, ' ');
     }
 

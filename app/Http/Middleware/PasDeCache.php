@@ -17,8 +17,10 @@ class PasDeCache
 {
     public function handle(Request $request, Closure $next): Response
     {
+        // Ce middleware agit APRÈS le contrôleur : il modifie la réponse déjà fabriquée.
         $response = $next($request);
 
+        // new class(...) extends … : une classe anonyme, définie et utilisée sur place.
         $response->headers = new class($response->headers->allPreserveCaseWithoutCookies()) extends ResponseHeaderBag
         {
             protected function computeCacheControlValue(): string

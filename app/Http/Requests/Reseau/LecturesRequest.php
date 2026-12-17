@@ -13,6 +13,7 @@ class LecturesRequest extends RequeteApi
     public function rules(): array
     {
         return [
+            // min et max sur un tableau comptent ses éléments : de 1 à 50 adresses par appel.
             'adresses' => ['required', 'array', 'list', 'min:1', 'max:50'],
             'adresses.*' => ['string'],
         ];

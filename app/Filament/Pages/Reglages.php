@@ -25,6 +25,7 @@ use Filament\Support\Icons\Heroicon;
  *
  * @property-read Schema $form
  */
+// Une page Filament libre (pas liée à un seul modèle) : un formulaire de réglages.
 class Reglages extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCog6Tooth;
@@ -36,8 +37,10 @@ class Reglages extends Page
     protected static ?int $navigationSort = 5;
 
     /** @var array<string, mixed>|null */
+    // Les valeurs du formulaire (Livewire garde cette propriété entre le navigateur et le serveur).
     public ?array $data = [];
 
+    // mount() : appelée à l'ouverture de la page, remplit le formulaire avec les valeurs actuelles.
     public function mount(): void
     {
         $locale = Bibliotheque::locale();
@@ -53,6 +56,7 @@ class Reglages extends Page
     public function form(Schema $schema): Schema
     {
         return $schema
+            // Les champs du formulaire sont rangés dans $this->data.
             ->statePath('data')
             ->components([
                 Section::make('Identité')
@@ -66,6 +70,7 @@ class Reglages extends Page
                         Toggle::make('inscriptions_ouvertes')->label('Inscriptions ouvertes')
                             ->helperText('Fermées : POST /app/auth/inscription répond 403 ERR_REGISTRATION_CLOSED.'),
                         TextInput::make('quota_par_minute')->label('Quota de l\'API publique')
+                            // La validation du formulaire : un entier d'au moins 60 (le minimum du contrat).
                             ->numeric()->integer()->required()->minValue(60)->maxValue(100000)->suffix('requêtes par minute et par IP')
                             ->helperText('Le contrat impose au moins 60. Au-delà : 429 avec Retry-After.'),
                     ]),
@@ -86,6 +91,7 @@ class Reglages extends Page
 
     public function save(): void
     {
+        // getState() valide le formulaire et renvoie les valeurs (erreurs affichées sinon).
         $donnees = $this->form->getState();
 
         Bibliotheque::locale()->forceFill([

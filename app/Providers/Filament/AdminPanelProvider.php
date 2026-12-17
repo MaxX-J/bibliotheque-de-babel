@@ -28,14 +28,18 @@ class AdminPanelProvider extends PanelProvider
         return $panel
             ->default()
             ->id('admin')
+            // Le back-office est servi sous /admin, avec sa propre page de connexion (->login()).
             ->path('admin')
             ->login()
             ->brandName('Babel · back-office')
             ->colors(['primary' => Color::Sky])
+            // discover… : Filament charge seul toutes les Resources, Pages et Widgets de ces dossiers.
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([Dashboard::class])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
+            // Les middlewares du web classique : cookies chiffrés, session, protection CSRF
+            // (PreventRequestForgery). Le back-office se connecte par SESSION, l'API par JETON.
             ->middleware([
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
@@ -47,6 +51,8 @@ class AdminPanelProvider extends PanelProvider
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
             ])
+            // Connexion obligatoire ; ensuite Utilisateur::canAccessPanel() vérifie le Gate
+            // « administrer » (admin et pas suspendu).
             ->authMiddleware([Authenticate::class]);
     }
 }

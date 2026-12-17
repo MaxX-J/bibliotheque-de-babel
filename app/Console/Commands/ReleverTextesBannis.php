@@ -31,6 +31,7 @@ class ReleverTextesBannis extends Command
 
         $nouveaux = 0;
 
+        // Seulement les pairs en ligne : inutile d'attendre 2 secondes un pair qu'on sait éteint.
         foreach (Bibliotheque::query()->where('est_locale', false)->where('etat', 'en_ligne')->orderBy('identifiant')->get() as $pair) {
             try {
                 $textes = $pairs->textesBannis($pair, $jeton);
@@ -43,6 +44,7 @@ class ReleverTextesBannis extends Command
             foreach ($textes as $texte) {
                 $empreinte = hash('sha256', $texte['texte']);
 
+                // Déjà connu (relevé avant, ou banni chez nous) : on ne le propose pas deux fois.
                 if (TexteBanni::query()->where('empreinte', $empreinte)->exists()) {
                     continue;
                 }
@@ -52,6 +54,7 @@ class ReleverTextesBannis extends Command
                     'empreinte' => $empreinte,
                     'motif' => $texte['motif'] !== null ? mb_substr($texte['motif'], 0, 500) : null,
                     'origine_id' => $pair->id,
+                    // Jamais appliqué automatiquement : l'administrateur décide dans le back-office (A7).
                     'statut' => 'propose',
                 ]);
                 $nouveaux++;

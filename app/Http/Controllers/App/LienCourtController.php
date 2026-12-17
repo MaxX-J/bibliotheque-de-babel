@@ -32,8 +32,11 @@ use Illuminate\Support\Str;
  */
 class LienCourtController extends Controller
 {
+    // Une date ISO 8601 AVEC fuseau horaire (Z ou +01:00) : sans fuseau, la date serait ambiguë.
     private const DATE_ISO = '/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})\z/';
 
+    // Trois services injectés par Laravel : la vérification des textes bannis, le moteur
+    // (pour lire une page locale) et le client des pairs (pour lire une page d'ailleurs).
     public function __construct(
         private readonly VerificationTextesBannis $verification,
         private readonly Moteur $moteur,
@@ -48,9 +51,11 @@ class LienCourtController extends Controller
         $auteur = Lecteur::depuis($request);
         $donnees = $request->validated();
 
+        // has() distingue « champ absent » de « champ envoyé à null ».
         $expireLe = self::expiration($request->has('expire_le') ? $donnees['expire_le'] : null, $auteur);
         $passage = $donnees['passage'] ?? null;
 
+        // Deux sortes de cible : une collection de chez nous, ou une adresse (page ou livre).
         if ($donnees['cible']['type'] === 'collection') {
             if ($passage !== null) {
                 throw self::passageRefuse('Un passage ne va qu\'avec une page.');
@@ -58,6 +63,7 @@ class LienCourtController extends Controller
 
             $cible = ['collection_id' => self::collection($donnees['cible']['id'], $auteur)->id];
         } else {
+            // La bibliothèque visée (la nôtre par défaut) et l'adresse validée selon le contrat.
             $designee = PageDesignee::bibliotheque($donnees['cible']['bibliotheque'] ?? null);
             $valide = Validation::exigerCible($donnees['cible']['adresse']);
 
@@ -65,10 +71,12 @@ class LienCourtController extends Controller
                 $this->exigerPassage($passage, $valide, $designee);
             }
 
+            // La page ou le livre doit exister dans la table adresses pour qu'on y rattache le lien.
             $adresse = Adresse::enregistrer($designee, $valide);
             $cible = ['adresse_id' => $adresse->id];
         }
 
+        // utilisateur_id vaut null pour un visiteur (lien anonyme, qui expire forcément).
         $lien = LienCourt::query()->create($cible + [
             'slug' => self::nouveauSlug(),
             'utilisateur_id' => $auteur?->id,
@@ -90,14 +98,17 @@ class LienCourtController extends Controller
      */
     public function show(string $slug): JsonResponse
     {
+        // with() charge la cible en même temps que le lien (pas de requête en plus ensuite).
         $lien = LienCourt::query()->with(['adresse.bibliotheque', 'collection'])->where('slug', $slug)->first();
         $introuvable = ErreurApi::introuvable('slug', 'Ce lien n\'existe pas ou n\'est plus disponible.');
 
+        // Un lien masqué par un modérateur répond comme un lien inexistant.
         if ($lien === null || $lien->masque_le !== null) {
             throw $introuvable;
         }
 
         if ($lien->expire_le !== null && $lien->expire_le->isPast()) {
+            // 410 Gone : le lien a existé mais n'est plus disponible (différent de 404).
             throw ErreurApi::une('ERR_SHORT_LINK_EXPIRED', 'slug', 'Ce lien a expiré.', 410);
         }
 
@@ -110,6 +121,7 @@ class LienCourtController extends Controller
 
             $cible = ['type' => 'collection', 'collection' => (new CollectionPubliqueResource($collection->load('pagesMontrees.adresse.bibliotheque')))->resolve()];
         } else {
+            // La page contient un texte banni appliqué : le lien ne mène plus nulle part.
             if ($lien->adresse->texte_banni_id !== null) {
                 throw $introuvable;
             }
@@ -117,11 +129,14 @@ class LienCourtController extends Controller
             $valeur = $lien->adresse->valeur();
             $cible = LienCourtResource::cibleAdresse($lien->adresse) + [
                 'adresse_a_ouvrir' => $valeur->estUnLivre()
+                    // Pour un livre, le front ouvre sa première page.
                     ? "{$valeur}:1"
                     : (string) $valeur,
             ];
         }
 
+        // increment() : UPDATE liens_courts SET visites = visites + 1, en une requête atomique
+        // (deux visites simultanées ne se perdent pas).
         $lien->increment('visites');
 
         return response()->json([
@@ -177,12 +192,14 @@ class LienCourtController extends Controller
      */
     private static function expiration(?string $brut, ?Utilisateur $auteur): ?CarbonImmutable
     {
+        // CarbonImmutable : chaque calcul renvoie une nouvelle date, l'objet d'origine ne change pas.
         $maximum = CarbonImmutable::now()->addDays(config('bibliotheque.duree_lien_visiteur_jours'));
 
         if ($brut === null) {
             return $auteur === null ? $maximum : null;
         }
 
+        // Une petite fonction locale pour fabriquer la même erreur avec des messages différents.
         $refus = fn (string $message) => ErreurApi::une('ERR_INVALID_PARAMETER', 'expire_le', $message, 422);
 
         if (preg_match(self::DATE_ISO, $brut) !== 1) {
@@ -192,6 +209,7 @@ class LienCourtController extends Controller
         try {
             $date = CarbonImmutable::parse($brut);
         } catch (\Throwable) {
+            // Throwable attrape tout (exceptions et erreurs) ; la variable est inutile, donc omise.
             throw $refus('expire_le n\'est pas une date valide.');
         }
 
@@ -211,6 +229,7 @@ class LienCourtController extends Controller
      */
     private static function collection(string $id, ?Utilisateur $auteur): Collection
     {
+        // On peut créer un lien vers une collection publique, ou vers sa propre collection privée.
         $collection = ctype_digit($id) ? Collection::query()->find($id) : null;
         $visible = $collection !== null && (
             ($collection->est_publique && $collection->masque_le === null)
@@ -237,6 +256,7 @@ class LienCourtController extends Controller
             ? $this->moteur->lire((string) $valide)
             : $this->pairs->lirePage($bibliotheque, (string) $valide);
 
+        // Le passage à surligner doit vraiment figurer dans le texte de la page.
         if (! str_contains($page, $passage)) {
             throw self::passageRefuse('Ce passage ne figure pas dans la page.');
         }
@@ -250,6 +270,8 @@ class LienCourtController extends Controller
     private static function nouveauSlug(): string
     {
         do {
+            // 7 caractères aléatoires (lettres et chiffres) ; on recommence dans le cas rarissime
+            // où ce slug existe déjà. Une clé unique en base protège en plus.
             $slug = Str::random(7);
         } while (LienCourt::query()->where('slug', $slug)->exists());
 

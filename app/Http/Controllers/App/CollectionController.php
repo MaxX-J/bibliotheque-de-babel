@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\Gate;
  */
 class CollectionController extends Controller
 {
+    // Le service qui vérifie les pages publiées contre les textes bannis, injecté par Laravel.
     public function __construct(private readonly VerificationTextesBannis $verification) {}
 
     /**
@@ -39,6 +40,8 @@ class CollectionController extends Controller
         $requete = $this->mesCollections($request);
 
         $collections = (clone $requete)
+            // withCount : ajoute pages_count (le nombre de pages) en une sous-requête SQL,
+            // sans charger les pages elles-mêmes.
             ->withCount('pages')
             ->orderByDesc('maj_le')
             ->orderByDesc('id')
@@ -61,6 +64,8 @@ class CollectionController extends Controller
     {
         $donnees = $request->validated();
 
+        // Créée par la relation : utilisateur_id est celui du membre connecté.
+        // ?? : valeurs par défaut si le champ n'est pas envoyé (privée par défaut).
         $collection = $request->user()->collections()->create([
             'nom' => $donnees['nom'],
             'description' => $donnees['description'] ?? null,
@@ -75,6 +80,7 @@ class CollectionController extends Controller
      */
     public function show(string $id): JsonResponse
     {
+        // trouver() : 404 si elle n'existe pas ou n'est pas au membre (Policy 'view').
         return $this->detail($this->trouver($id, 'view'))->response();
     }
 
@@ -87,10 +93,12 @@ class CollectionController extends Controller
         $collection = $request->collection();
         $donnees = $request->validated();
 
+        // On note AVANT la mise à jour si la collection passe de privée à publique.
         $devientPublique = ($donnees['est_publique'] ?? false) && ! $collection->est_publique;
         $collection->update($donnees);
 
         if ($devientPublique) {
+            // Rendre la collection publique publie toutes ses pages : on les vérifie une par une.
             $collection->pages()->with('adresse.bibliotheque')->get()
                 ->each(fn (CollectionPage $page) => $this->verification->verifier($page->adresse));
         }
@@ -103,6 +111,7 @@ class CollectionController extends Controller
      */
     public function destroy(string $id): Response
     {
+        // Ses pages, liens courts et signalements sont supprimés par la base (cascadeOnDelete).
         $this->trouver($id, 'delete')->delete();
 
         return response()->noContent();
@@ -117,7 +126,10 @@ class CollectionController extends Controller
         $collection = $request->collection();
         $donnees = $request->validated();
 
+        // pluck : seulement la colonne adresse_id, dans l'ordre des positions.
+        // On travaille sur un simple tableau PHP d'ids, puis on réécrit tout.
         $adresses = $collection->pages()->pluck('adresse_id')->map(fn ($id): int => (int) $id)->all();
+        // Sans position, la page va à la fin.
         $position = $donnees['position'] ?? count($adresses) + 1;
 
         if ($position > count($adresses) + 1) {
@@ -125,6 +137,7 @@ class CollectionController extends Controller
         }
 
         $adresse = PageDesignee::depuis($donnees['adresse'], $donnees['bibliotheque'] ?? null)->enregistrer();
+        // array_splice avec 0 : insère l'id à cet endroit, les suivants sont décalés.
         array_splice($adresses, $position - 1, 0, [$adresse->id]);
         $this->remplacerPages($collection, $adresses);
 
@@ -144,6 +157,8 @@ class CollectionController extends Controller
         $collection = $request->collection();
         $donnees = $request->validated();
 
+        // On valide TOUTES les adresses avant d'écrire quoi que ce soit, et on renvoie
+        // toutes les erreurs d'un coup, avec le champ précis (pages.2.adresse par exemple).
         $pages = [];
         $erreurs = [];
         foreach ($donnees['pages'] as $i => $page) {
@@ -156,10 +171,12 @@ class CollectionController extends Controller
             }
         }
 
+        // Une seule réponse 422 qui liste chaque adresse fausse.
         if ($erreurs !== []) {
             throw ErreurApi::depuisListe($erreurs);
         }
 
+        // Les pages déjà présentes avant : seules les nouvelles seront vérifiées.
         $avant = $collection->pages()->pluck('adresse_id')->all();
         $adresses = array_map(fn (PageDesignee $page) => $page->enregistrer(), $pages);
         $this->remplacerPages($collection, array_map(fn (Adresse $adresse) => $adresse->id, $adresses));
@@ -187,6 +204,7 @@ class CollectionController extends Controller
             throw ErreurApi::introuvable('position', 'Il n\'y a pas de page à cette position.');
         }
 
+        // array_splice avec 1 : retire un élément, les suivants remontent.
         array_splice($adresses, (int) $position - 1, 1);
         $this->remplacerPages($collection, $adresses);
 
@@ -207,6 +225,7 @@ class CollectionController extends Controller
      */
     private function trouver(string $id, string $action): Collection
     {
+        // 404 si l'id n'existe pas, puis la Policy : 404 aussi si elle est à un autre membre.
         $collection = Collection::trouverOuEchouer($id, 'Cette collection n\'existe pas.');
         Gate::authorize($action, $collection);
 
@@ -222,9 +241,12 @@ class CollectionController extends Controller
      */
     private function remplacerPages(Collection $collection, array $adresses): void
     {
+        // Transaction : supprimer puis réinsérer se fait en entier ou pas du tout.
+        // Si l'insertion échoue, les anciennes pages reviennent (rollback).
         DB::transaction(function () use ($collection, $adresses) {
             $enAttente = CollectionPage::query()->where('collection_id', $collection->id)->where('a_convertir', true)->pluck('adresse_id')->all();
 
+            // Un DELETE puis un seul INSERT de toutes les lignes (pas une requête par page).
             CollectionPage::query()->where('collection_id', $collection->id)->delete();
             CollectionPage::query()->insert(array_map(
                 fn (int $adresse, int $i) => [
@@ -236,6 +258,7 @@ class CollectionController extends Controller
                 array_values($adresses),
                 array_keys(array_values($adresses)),
             ));
+            // touch() met maj_le à maintenant : la collection remonte en tête de liste.
             $collection->touch();
         });
     }

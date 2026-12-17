@@ -34,6 +34,7 @@ class LectureController extends Controller
     {
         return response()->json([
             'bibliotheque' => Bibliotheque::locale()->identifiant,
+            // (string) : l'objet Adresse se transforme en texte « hexagone-w1-s2-v3:4 ».
             'adresse' => (string) Hasard::auHasard(),
         ]);
     }
@@ -46,18 +47,27 @@ class LectureController extends Controller
      */
     public function page(Request $request, string $adresse, Moteur $moteur, ClientPair $pairs): JsonResponse
     {
+        // Valide l'adresse (422, ou 404 hors limites) et trouve la bibliothèque visée (404 si inconnue).
         $page = PageDesignee::depuis($adresse, $request->query('bibliotheque'));
         $bibliotheque = $page->bibliotheque;
+        // Le membre si un jeton valide est envoyé, sinon null (visiteur). La route n'a pas
+        // auth:sanctum : un visiteur peut lire, un membre voit en plus son vote et ses annotations.
         $lecteur = Lecteur::depuis($request);
 
+        // Chez nous : le moteur calcule le texte à partir de l'adresse (rien n'est stocké).
+        // Chez un pair : ClientPair l'appelle en HTTP (GET /api/v1/pages/{adresse}).
         $texte = $bibliotheque->est_locale ? $moteur->lire($adresse) : $pairs->lirePage($bibliotheque, $adresse);
+        // +1 dans les statistiques du jour (tableau de bord du back-office).
         ActiviteJour::compter('pages_lues');
 
+        // La ligne de la table adresses si quelqu'un a déjà voté, annoté… sur cette page.
+        // null sinon : on ne crée pas de ligne juste parce qu'une page est lue.
         $enregistree = $page->trouver();
 
         return response()->json([
             'bibliotheque' => $bibliotheque->identifiant,
             'adresse' => $adresse,
+            // L'adresse du livre qui contient la page (sans le « :numéro de page »).
             'adresse_livre' => (string) $page->adresse->livre(),
             'texte' => $texte,
             'score' => Popularite::scoreDe($enregistree),
@@ -67,12 +77,14 @@ class LectureController extends Controller
         ]);
     }
 
+    /** Le vote du lecteur sur cette page : 1, -1, ou null (visiteur, ou pas de vote). */
     private static function monVote(?Adresse $adresse, ?Utilisateur $lecteur): ?int
     {
         if ($adresse === null || $lecteur === null) {
             return null;
         }
 
+        // value('valeur') : lit une seule colonne de la première ligne (ou null).
         return Vote::query()->where('adresse_id', $adresse->id)->where('utilisateur_id', $lecteur->id)->value('valeur');
     }
 
@@ -87,6 +99,7 @@ class LectureController extends Controller
 
         $marquePage = MarquePage::query()->where('adresse_id', $adresse->id)->where('utilisateur_id', $lecteur->id)->first();
 
+        // Les identifiants sortent en texte, comme le demande le contrat.
         return $marquePage === null ? null : ['id' => (string) $marquePage->id, 'titre' => $marquePage->titre];
     }
 
@@ -106,18 +119,26 @@ class LectureController extends Controller
         return Annotation::query()
             ->with(['adresse.bibliotheque', 'utilisateur'])
             ->where('adresse_id', $adresse->id)
+            // Un where avec une fonction = des parenthèses en SQL :
+            // WHERE adresse_id = ? AND ( (publique ET pas masquée) OR (à moi) OR 1 = 0 )
             ->where(function (Builder $visibles) use ($adresse, $lecteur) {
+                // Les annotations publiques, seulement si la page n'est pas bannie et
+                // si un modérateur ne les a pas masquées.
                 if ($adresse->texte_banni_id === null) {
                     $visibles->orWhere(fn (Builder $publiques) => $publiques->where('est_publique', true)->whereNull('masque_le'));
                 }
+                // Le lecteur voit toujours les siennes, même privées ou masquées.
                 if ($lecteur !== null) {
                     $visibles->orWhere('utilisateur_id', $lecteur->id);
                 }
+                // Condition toujours fausse : si aucune des deux branches ne s'applique
+                // (page bannie et visiteur), les parenthèses ne sont pas vides et rien ne sort.
                 $visibles->orWhereRaw('1 = 0');
             })
             ->orderByDesc('cree_le')
             ->orderByDesc('id')
             ->get()
+            // Chaque annotation passe par AnnotationResource, puis resolve() donne un tableau PHP.
             ->toResourceCollection(AnnotationResource::class)
             ->resolve();
     }

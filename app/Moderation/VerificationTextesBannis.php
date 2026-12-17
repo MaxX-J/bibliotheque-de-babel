@@ -34,10 +34,12 @@ final class VerificationTextesBannis
      */
     public function verifier(Adresse $adresse): void
     {
+        // Déjà marquée : rien à faire.
         if ($adresse->texte_banni_id !== null) {
             return;
         }
 
+        // get(['id', 'texte']) : seulement ces deux colonnes.
         $textes = TexteBanni::query()->where('statut', 'applique')->orderBy('id')->get(['id', 'texte']);
 
         if ($textes->isEmpty()) {
@@ -45,6 +47,7 @@ final class VerificationTextesBannis
         }
 
         foreach ($this->lire($adresse) as $page) {
+            // first(fonction) : le premier texte banni présent dans la page, ou null.
             $trouve = $textes->first(fn (TexteBanni $texte) => str_contains($page, $texte->texte));
 
             if ($trouve !== null) {
@@ -66,6 +69,7 @@ final class VerificationTextesBannis
         $pages = $valeur->estUnLivre()
             ? array_map(
                 fn (int $page) => (string) new AdresseValide($valeur->hexagone, $valeur->mur, $valeur->etagere, $valeur->volume, $page),
+                // range(1, 410) : les numéros de toutes les pages du livre.
                 range(1, Moteur::PAGES),
             )
             : [(string) $valeur];

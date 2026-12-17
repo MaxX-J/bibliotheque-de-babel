@@ -27,6 +27,7 @@ class InstallerBibliotheque extends Command
             'description' => $this->option('description'),
         ];
 
+        // Validator::make : la même validation que les FormRequest, mais à la main (pas de requête HTTP ici).
         $validation = Validator::make($donnees, [
             'identifiant' => ['required', 'regex:/\A[a-z0-9][a-z0-9-]{1,31}\z/'],
             'nom' => ['required', 'string', 'max:100'],
@@ -43,12 +44,14 @@ class InstallerBibliotheque extends Command
 
         $locale = Bibliotheque::query()->where('est_locale', true)->first();
 
+        // L'identifiant d'une bibliothèque ne change jamais : les autres s'en servent pour nous désigner.
         if ($locale !== null && $locale->identifiant !== $donnees['identifiant']) {
             $this->components->error("La bibliothèque locale existe déjà avec l'identifiant « {$locale->identifiant} » : un identifiant ne change jamais.");
 
             return self::FAILURE;
         }
 
+        // updateOrCreate : relancer l'installation met à jour le nom, l'URL et l'empreinte de la clé.
         Bibliotheque::query()->updateOrCreate(
             ['identifiant' => $donnees['identifiant']],
             [

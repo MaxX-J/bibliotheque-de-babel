@@ -5,6 +5,8 @@ namespace App\Http\Requests\App;
 /**
  * Les messages des champs d'un compte, communs à l'inscription, la connexion et le profil.
  */
+// Un trait : ces messages en français servent à plusieurs FormRequest (inscription, connexion, modification et suppression du compte).
+// La clé « champ.règle » désigne le message affiché quand cette règle échoue sur ce champ.
 trait MessagesDuCompte
 {
     /**

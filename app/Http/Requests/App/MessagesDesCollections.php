@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\App;
 
+// Un trait : ces messages en français servent à plusieurs FormRequest (toutes les requêtes sur les collections).
+// La clé « champ.règle » désigne le message affiché quand cette règle échoue sur ce champ.
 trait MessagesDesCollections
 {
     /**

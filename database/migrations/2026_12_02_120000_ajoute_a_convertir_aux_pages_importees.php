@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Schema;
  * d'origine tant que la conversion n'a pas pu se faire. a_convertir distingue cette adresse
  * d'une page d'ailleurs gardée volontairement (M13), qui, elle, ne se convertit pas.
  */
+// Une migration qui MODIFIE des tables existantes (Schema::table) au lieu d'en créer :
+// on ne retouche jamais une migration déjà jouée, on en ajoute une nouvelle.
 return new class extends Migration
 {
     private const TABLES = ['marque_pages', 'collection_pages', 'annotations'];
@@ -17,6 +19,8 @@ return new class extends Migration
     {
         foreach (self::TABLES as $nom) {
             Schema::table($nom, function (Blueprint $table) {
+                // default(false) : les lignes existantes reçoivent false. index() : le job de conversion
+                // cherche vite les lignes à true.
                 $table->boolean('a_convertir')->default(false)->index();
             });
         }
@@ -26,6 +30,7 @@ return new class extends Migration
     {
         foreach (self::TABLES as $nom) {
             Schema::table($nom, function (Blueprint $table) {
+                // down() : retirer l'index avant la colonne.
                 $table->dropIndex(['a_convertir']);
                 $table->dropColumn('a_convertir');
             });

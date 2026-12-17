@@ -21,15 +21,22 @@ use Babel\Moteur\Moteur;
  */
 final class Validation
 {
+    // Découpe l'adresse en 5 morceaux : hexagone, mur (après -w), étagère (-s), volume (-v)
+    // et page facultative (après « : »). Le contenu de chaque morceau est vérifié ensuite,
+    // pour renvoyer une erreur précise par champ.
     private const DECOUPAGE = '/\A([^-]*)-w([^-]*)-s([^-]*)-v([^:]*)(?::(.*))?\z/s';
 
     public static function valider(string $adresse): ResultatValidation
     {
+        // PREG_UNMATCHED_AS_NULL : la page absente vaut null (et non ""), ce qui distingue
+        // un livre (« …-v3 ») d'une page vide (« …-v3: »).
         if (preg_match(self::DECOUPAGE, $adresse, $morceaux, PREG_UNMATCHED_AS_NULL) !== 1) {
             return ResultatValidation::refusee([new Erreur(CodeErreur::AdresseMalEcrite, 'adresse')]);
         }
 
         $erreurs = [];
+        // Chaque contrôle AJOUTE ses erreurs à $erreurs (passé par référence, &$erreurs) :
+        // on continue après une erreur, pour toutes les renvoyer en une fois.
         $hexagone = self::hexagone((string) $morceaux[1], $erreurs);
         $mur = self::nombre('mur', $morceaux[2], Moteur::MURS, $erreurs);
         $etagere = self::nombre('etagere', $morceaux[3], Moteur::ETAGERES, $erreurs);
@@ -61,6 +68,7 @@ final class Validation
     {
         $resultat = self::valider($adresse);
 
+        // ?-> : si l'adresse est invalide (null), la condition est fausse et exiger() lève les erreurs.
         if ($resultat->adresse?->estUnLivre()) {
             throw ErreurApi::depuisListe([(new Erreur(CodeErreur::AdresseMalEcrite, 'page'))->versTableau()]);
         }
@@ -93,6 +101,7 @@ final class Validation
         } elseif (preg_match('/\A[0-9a-z]+\z/', $brut) !== 1) {
             $erreurs[] = new Erreur(CodeErreur::HexagoneInvalide, 'hexagone');
         } elseif (strlen($brut) > 1 && $brut[0] === '0') {
+            // « 0a » et « a » seraient le même nombre : une seule écriture valide, sans zéro devant.
             $erreurs[] = new Erreur(CodeErreur::AdresseMalEcrite, 'hexagone');
         } elseif (strlen($brut) > Moteur::LONGUEUR_MAX_HEXAGONE) {
             // Refusé avant toute conversion : une entrée énorme ne coûte aucun calcul.

@@ -38,6 +38,8 @@ class Collection extends Model
      *
      * @param  Builder<self>  $requete
      */
+    // Un scope local : le préfixe « scope » disparaît à l'appel.
+    // Collection::query()->visiblesDuPublic() ajoute ces deux where à la requête.
     public function scopeVisiblesDuPublic(Builder $requete): void
     {
         $requete->where('est_publique', true)->whereNull('masque_le');
@@ -52,6 +54,7 @@ class Collection extends Model
     /** @return HasMany<CollectionPage, $this> */
     public function pages(): HasMany
     {
+        // Les pages sont toujours lues dans l'ordre de leur position.
         return $this->hasMany(CollectionPage::class)->orderBy('position');
     }
 
@@ -63,6 +66,8 @@ class Collection extends Model
      */
     public function pagesMontrees(): HasMany
     {
+        // Une relation construite sur une autre : les pages, moins celles dont l'adresse
+        // est marquée par un texte banni. Utilisable avec with() et withCount() comme les autres.
         return $this->pages()->whereHas('adresse', fn (Builder $adresse) => $adresse->whereNull('texte_banni_id'));
     }
 }

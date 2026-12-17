@@ -14,6 +14,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Toutes les tables qui désignent une page pointent ici (règle 2). Aucun texte de page (règle 1).
  */
 #[Fillable(['bibliotheque_id', 'hexagone', 'mur', 'etagere', 'volume', 'page', 'empreinte', 'empreinte_livre', 'texte_banni_id'])]
+// Une adresse enregistrée (une page ou un livre, d'ici ou d'un pair). On ne l'enregistre
+// que lorsqu'un membre s'en sert (vote, marque-page, annotation, collection, lien) :
+// les pages elles-mêmes ne sont jamais stockées, le moteur les calcule.
 class Adresse extends Model
 {
     /** @use HasFactory<AdresseFactory> */
@@ -38,6 +41,8 @@ class Adresse extends Model
      */
     public static function enregistrer(Bibliotheque $bibliotheque, AdresseValide $adresse): self
     {
+        // firstOrCreate : cherche avec le 1er tableau ; si rien n'est trouvé, crée la ligne avec
+        // les deux tableaux réunis. La clé unique (bibliotheque_id, empreinte) évite les doublons.
         return self::query()->firstOrCreate(
             ['bibliotheque_id' => $bibliotheque->id, 'empreinte' => self::empreinteDe($adresse)],
             [
@@ -56,9 +61,12 @@ class Adresse extends Model
      */
     public static function empreinteDe(AdresseValide $adresse): string
     {
+        // L'hexagone peut faire des milliers de caractères : on indexe son empreinte SHA-256
+        // (64 caractères) plutôt que l'adresse entière.
         return hash('sha256', (string) $adresse);
     }
 
+    // La ligne de la base redevient un objet AdresseValide (règles du contrat, écriture).
     public function valeur(): AdresseValide
     {
         return new AdresseValide($this->hexagone, $this->mur, $this->etagere, $this->volume, $this->page);
@@ -76,6 +84,8 @@ class Adresse extends Model
     }
 
     /** @return BelongsTo<TexteBanni, $this> */
+    // Rempli quand la page contient un texte banni appliqué : la page reste lisible, mais
+    // ce que nos membres y ont publié est masqué (règle 18).
     public function texteBanni(): BelongsTo
     {
         return $this->belongsTo(TexteBanni::class);

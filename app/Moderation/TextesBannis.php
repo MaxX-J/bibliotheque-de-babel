@@ -28,18 +28,22 @@ final class TextesBannis
      */
     public function declarer(string $texte, ?string $motif): TexteBanni
     {
+        // Le texte banni est normalisé comme une recherche : il sera trouvé dans les pages
+        // sous la même forme (minuscules, sans accents…).
         $normalise = Normalisation::normaliser($texte);
 
         if ($normalise === '' || strlen($normalise) > Moteur::LONGUEUR_PAGE) {
             throw new RuntimeException('Le texte doit faire de 1 à 3 200 caractères une fois normalisé.');
         }
 
+        // L'empreinte SHA-256 (colonne unique) repère un texte déjà connu, par exemple relevé chez un pair.
         $existant = TexteBanni::query()->where('empreinte', hash('sha256', $normalise))->first();
 
         if ($existant !== null && $existant->statut === 'applique') {
             throw new RuntimeException('Ce texte est déjà banni.');
         }
 
+        // new TexteBanni([...]) : un modèle en mémoire, enregistré seulement au save().
         $texteBanni = $existant ?? new TexteBanni(['texte' => $normalise, 'empreinte' => hash('sha256', $normalise)]);
         $texteBanni->fill([
             'motif' => $motif !== null && trim($motif) !== '' ? trim($motif) : $texteBanni->motif,
@@ -66,6 +70,8 @@ final class TextesBannis
         $locale = Bibliotheque::locale();
 
         foreach (['exact', 'bruit'] as $mode) {
+            // Le moteur donne l'adresse de LA page qui contient ce texte (une par mode). Si un membre
+            // a déjà publié quelque chose sur cette page, sa ligne dans adresses est marquée.
             $adresse = Validation::valider($this->moteur->chercher($texteBanni->texte, $mode))->adresse;
 
             Adresse::query()
@@ -75,6 +81,8 @@ final class TextesBannis
                 ->update(['texte_banni_id' => $texteBanni->id]);
         }
 
+        // Étape 2, en tâche de fond : relire toutes les pages publiées pour y chercher le texte
+        // (il peut apparaître dans bien d'autres pages que celles données par le moteur).
         ReverifierPublications::dispatch();
     }
 
@@ -93,6 +101,7 @@ final class TextesBannis
     public function lever(TexteBanni $texteBanni): void
     {
         $this->rejeter($texteBanni);
+        // Un seul UPDATE : toutes les pages marquées par ce texte sont libérées.
         Adresse::query()->where('texte_banni_id', $texteBanni->id)->update(['texte_banni_id' => null]);
 
         ReverifierPublications::dispatch();

@@ -43,9 +43,12 @@ class BibliothequeResource extends Resource
                         'hors_ligne' => 'danger',
                         default => 'gray',
                     }),
+                // Tenu par ClientPair : à 3, le pair passe hors ligne.
                 TextColumn::make('echecs_consecutifs')->label('Échecs de suite')->sortable(),
                 TextColumn::make('dernier_contact_le')->label('Dernier contact')->since()->placeholder('jamais')->sortable(),
                 TextColumn::make('vue_annuaire_le')->label('Vue dans l\'annuaire')->since()->placeholder('jamais')->sortable(),
+                // Une icône rouge si la clé du pair a changé : ses anciennes adresses ne désignent plus
+                // les mêmes pages (A9).
                 IconColumn::make('cle_changee_le')->label('Clé changée')->boolean()
                     ->getStateUsing(fn (Bibliotheque $record) => $record->cle_changee_le !== null)
                     ->trueColor('danger')->falseColor('gray')

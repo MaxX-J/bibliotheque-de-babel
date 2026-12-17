@@ -17,6 +17,9 @@ use RuntimeException;
  * L'identifiant d'une bibliothèque est stable, son URL change (ngrok) : on retrouve chaque
  * pair par son identifiant et on met à jour son URL (règle 6).
  */
+// Le dialogue avec l'annuaire central du réseau : on s'y annonce (notre URL) et il nous
+// donne la liste des pairs. Appelé toutes les 5 minutes par la commande
+// bibliotheque:annoncer (routes/console.php).
 final class Annuaire
 {
     /**
@@ -28,6 +31,7 @@ final class Annuaire
      */
     public function annoncer(): array
     {
+        // Notre URL publique (APP_URL dans .env, par exemple une URL ngrok en développement).
         $url = rtrim((string) config('app.url'), '/');
         $reponse = $this->appeler(fn (PendingRequest $client) => $client->post($this->url('/annonce'), ['url' => $url]));
         $corps = $reponse->json();
@@ -75,10 +79,14 @@ final class Annuaire
                 continue;
             }
 
+            // firstOrNew : la bibliothèque existante, ou un nouveau modèle PAS encore enregistré
+            // (le save() plus bas fera l'INSERT ou l'UPDATE).
             $bibliotheque = Bibliotheque::query()->firstOrNew(['identifiant' => $pair['identifiant']]);
             $empreinte = is_string($pair['empreinte_cle'] ?? null) ? $pair['empreinte_cle'] : null;
             $enLigne = ($pair['en_ligne'] ?? false) === true;
 
+            // La clé du pair a changé : ses pages ne sont plus les mêmes. On note la date pour
+            // prévenir l'administrateur (A9).
             if ($bibliotheque->exists && $empreinte !== null && $bibliotheque->empreinte_cle !== null && $bibliotheque->empreinte_cle !== $empreinte) {
                 $bibliotheque->cle_changee_le = now();
             }
@@ -105,6 +113,8 @@ final class Annuaire
         return $compte;
     }
 
+    // Les données de l'annuaire viennent de l'extérieur : identifiant au bon format et URL
+    // en http(s) seulement (pas de file:// ou javascript:).
     private static function estUnPair(mixed $pair): bool
     {
         return is_array($pair)
@@ -141,6 +151,7 @@ final class Annuaire
         }
 
         try {
+            // withToken : notre secret d'annonce dans Authorization: Bearer (BABEL_SECRET_ANNONCE).
             $reponse = $requete(Http::acceptJson()->withToken($secret)->timeout(config('bibliotheque.annuaire.delai_s')));
         } catch (ConnectionException $e) {
             throw new RuntimeException('L\'annuaire ne répond pas : '.$e->getMessage());

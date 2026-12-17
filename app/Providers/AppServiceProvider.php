@@ -15,10 +15,16 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
+/**
+ * Le fournisseur de services de l'application : il configure Laravel au démarrage,
+ * avant que la requête n'arrive aux routes.
+ */
 class AppServiceProvider extends ServiceProvider
 {
     /**
-     * Register any application services.
+     * Déclarer des services dans le conteneur. Rien à déclarer ici : les classes de l'app
+     * sont construites automatiquement par injection de dépendances, et le moteur est
+     * déclaré en singleton par son propre paquet.
      */
     public function register(): void
     {
@@ -26,7 +32,7 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Bootstrap any application services.
+     * Configurer l'application une fois tous les services chargés.
      */
     public function boot(): void
     {
@@ -48,8 +54,13 @@ class AppServiceProvider extends ServiceProvider
             }
         });
 
+        // Les limites de débit, utilisées dans routes/api.php par throttle:reseau,
+        // throttle:application et throttle:comptes. ->by($request->ip()) : un compteur par
+        // adresse IP. Au-delà de la limite, Laravel répond 429 avec l'en-tête Retry-After.
+        //
         // Porte réseau et actions sans compte (A10). La réponse 429 au format du contrat
-        // est produite par App\Exceptions\RenduDesErreurs.
+        // est produite par App\Exceptions\RenduDesErreurs. Le quota est réglable par
+        // l'administrateur dans le back-office (Reglages).
         RateLimiter::for('reseau', fn (Request $request) => Limit::perMinute(Reglages::quotaParMinute())
             ->by($request->ip()));
 

@@ -13,6 +13,8 @@ class VoterRequest extends RequeteApi
 {
     private PageDesignee $page;
 
+    // Avant les règles : on valide l'adresse de l'URL et la bibliothèque (?bibliotheque=).
+    // Une adresse fausse donne donc son erreur avant même de regarder le corps.
     protected function prepareForValidation(): void
     {
         $this->page = PageDesignee::depuis((string) $this->route('adresse'), $this->query('bibliotheque'));
@@ -25,6 +27,7 @@ class VoterRequest extends RequeteApi
 
     public function rules(): array
     {
+        // Seulement 1 (pour) ou -1 (contre), en nombre JSON.
         return ['valeur' => ['required', 'integer:strict', 'in:1,-1']];
     }
 

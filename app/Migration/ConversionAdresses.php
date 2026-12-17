@@ -20,6 +20,9 @@ use Illuminate\Support\Facades\DB;
  * rien ne dépend de l'ancienne bibliothèque. Tant qu'elle ne répond pas, l'adresse garde son
  * origine, et la conversion est retentée plus tard.
  */
+// Convertir une adresse d'une autre bibliothèque en adresse de chez nous : on lit le
+// texte de la page chez son origine, puis notre moteur cherche ce même texte en mode
+// « page ». Même texte = même page, mais une autre adresse (chaque bibliothèque a sa clé).
 final class ConversionAdresses
 {
     public function __construct(
@@ -37,6 +40,7 @@ final class ConversionAdresses
         $locale = Bibliotheque::locale();
         $converties = 0;
 
+        // Regroupées par bibliothèque d'origine : toutes ses pages lues en un seul appel par lot de 50.
         foreach (Adresse::query()->with('bibliotheque')->whereIn('id', $aConvertir)->get()->groupBy('bibliotheque_id') as $adresses) {
             $origine = $adresses->first()->bibliotheque;
 
@@ -46,8 +50,10 @@ final class ConversionAdresses
             }
 
             try {
+                // $adresses->map->ecriture() : raccourci de map(fn ($a) => $a->ecriture()).
                 $textes = $this->pairs->lirePages($origine, $adresses->map->ecriture()->values()->all());
             } catch (ErreurApi) {
+                // L'origine ne répond pas : ces adresses restent à convertir, on réessaiera dans une heure.
                 continue;
             }
 
@@ -57,12 +63,14 @@ final class ConversionAdresses
                     continue;
                 }
 
+                // Mode page : le texte complet de 3 200 caractères donne exactement une page chez nous.
                 $nouvelle = Adresse::enregistrer($locale, Validation::valider($this->moteur->chercher($texte, 'page'))->adresse);
                 $converties += $this->remplacer($ancienne, $nouvelle, $utilisateurId);
             }
         }
 
         foreach ($utilisateurId !== null ? [$utilisateurId] : self::membresConcernes($aConvertir) as $id) {
+            // La date du dernier essai, montrée au membre par GET /app/moi/import.
             Cache::put(self::cleTentative($id), now()->toIso8601String(), now()->addDays(30));
         }
 
@@ -98,6 +106,7 @@ final class ConversionAdresses
                 ->when($utilisateurId !== null, fn ($q) => $q->where('utilisateur_id', $utilisateurId))->get();
             foreach ($marquePages as $marquePage) {
                 $doublon = MarquePage::query()->where('utilisateur_id', $marquePage->utilisateur_id)->where('adresse_id', $nouvelle->id)->exists();
+                // Le membre avait déjà un marque-page sur la page convertie : on fusionne (on supprime l'importé).
                 $doublon ? $marquePage->delete() : $marquePage->update(['adresse_id' => $nouvelle->id, 'a_convertir' => false]);
                 $nombre++;
             }

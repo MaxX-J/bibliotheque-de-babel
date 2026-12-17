@@ -19,16 +19,19 @@ class ModifierMarquePageRequest extends RequeteApi
 
     public function marquePage(): MarquePage
     {
+        // Cherché une seule fois, puis réutilisé par le contrôleur ($request->marquePage()).
         return $this->marquePage ??= MarquePage::trouverOuEchouer($this->route('id'), 'Ce marque-page n\'existe pas.');
     }
 
     public function authorize(): Response
     {
+        // MarquePagePolicy : 404 si le marque-page est à un autre membre.
         return Gate::inspect('update', $this->marquePage());
     }
 
     public function rules(): array
     {
+        // present : le champ doit être dans le corps, mais peut valoir null (retirer le titre).
         return ['titre' => ['present', 'nullable', 'string', 'max:100']];
     }
 }

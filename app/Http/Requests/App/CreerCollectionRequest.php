@@ -16,6 +16,7 @@ class CreerCollectionRequest extends RequeteApi
         return [
             'nom' => ['required', 'string', 'max:100'],
             'description' => ['sometimes', 'string', 'max:1000'],
+            // Facultatif : sans ce champ, la collection est privée (valeur par défaut du contrôleur).
             'est_publique' => ['sometimes', 'boolean:strict'],
         ];
     }

@@ -78,6 +78,9 @@ class LectureTest extends TestCase
 
     public function test_les_infos_de_la_bibliotheque(): void
     {
+        // Sans clé Reverb, pas de temps réel (indépendant du .env local).
+        config(['bibliotheque.temps_reel.cle' => null]);
+
         $reponse = $this->getJson('/api/v1/app/infos')->assertOk();
 
         $this->assertConformeAuSchema($reponse, 'Infos');

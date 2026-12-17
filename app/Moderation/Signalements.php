@@ -29,6 +29,7 @@ final class Signalements
         $this->decider($signalement, $admin, 'traite', null);
     }
 
+    // false (et non null) : rejeter ne touche pas du tout au contenu.
     public function rejeter(Signalement $signalement, Utilisateur $admin): void
     {
         $this->decider($signalement, $admin, 'rejete', false);
@@ -52,6 +53,7 @@ final class Signalements
      */
     private function decider(Signalement $signalement, Utilisateur $admin, string $statut, mixed $masqueLe): void
     {
+        // Masquer le contenu et clore les signalements : tout ou rien (transaction).
         DB::transaction(function () use ($signalement, $admin, $statut, $masqueLe) {
             $cible = self::cible($signalement);
 
@@ -59,6 +61,8 @@ final class Signalements
                 $cible->forceFill(['masque_le' => $masqueLe])->save();
             }
 
+            // Ce signalement, plus (si on masque ou rétablit) les autres signalements en attente
+            // sur le même contenu : traités ensemble, en un seul UPDATE.
             $memeCible = Signalement::query()
                 ->whereKey($signalement->id)
                 ->when($masqueLe !== false, fn ($requete) => $requete->orWhere(fn ($autres) => $autres

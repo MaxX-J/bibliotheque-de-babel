@@ -14,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $a_convertir
  */
 #[Fillable(['utilisateur_id', 'adresse_id', 'titre', 'a_convertir'])]
+// Un marque-page : toujours privé, un seul par membre et par page
+// (clé unique (utilisateur_id, adresse_id) dans la migration).
 class MarquePage extends Model
 {
     use Concerns\SeTrouveParIdentifiant;

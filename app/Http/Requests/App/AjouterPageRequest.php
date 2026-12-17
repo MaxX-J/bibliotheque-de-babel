@@ -12,6 +12,8 @@ class AjouterPageRequest extends RequeteSurUneCollection
         return [
             'adresse' => ['required', 'string'],
             'bibliotheque' => ['nullable', 'string'],
+            // sometimes : la règle ne s'applique que si le champ est envoyé.
+            // integer:strict : un vrai nombre JSON (2), pas la chaîne "2".
             'position' => ['sometimes', 'integer:strict', 'min:1'],
         ];
     }

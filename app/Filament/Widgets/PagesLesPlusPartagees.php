@@ -19,6 +19,7 @@ class PagesLesPlusPartagees extends TableWidget
 
     public function table(Table $table): Table
     {
+        // Par page : la somme des visites de ses liens courts et le nombre de liens.
         $visites = DB::table('liens_courts')
             ->select('adresse_id', DB::raw('SUM(visites) AS visites'), DB::raw('COUNT(*) AS liens'))
             ->whereNotNull('adresse_id')
@@ -29,6 +30,7 @@ class PagesLesPlusPartagees extends TableWidget
             ->query(fn () => Adresse::query()
                 ->with('bibliotheque')
                 ->select('adresses.*', 'partages.visites', 'partages.liens')
+                // JOIN (et non LEFT JOIN) : seulement les pages qui ont au moins un lien court.
                 ->joinSub($visites, 'partages', 'partages.adresse_id', '=', 'adresses.id')
                 ->orderByDesc('partages.visites')
                 ->orderByDesc('partages.liens'))

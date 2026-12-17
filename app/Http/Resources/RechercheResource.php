@@ -22,6 +22,7 @@ class RechercheResource extends JsonResource
             'id' => (string) $this->id,
             'texte' => $this->texte,
             'mode' => $this->mode,
+            // « locale » (chez nous) ou « reseau » (sur tout le réseau).
             'portee' => $this->portee,
             'cree_le' => $this->cree_le->toIso8601String(),
         ];

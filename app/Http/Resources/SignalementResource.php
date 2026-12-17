@@ -20,9 +20,12 @@ class SignalementResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        // match (true) : la première condition vraie gagne. Un signalement vise une seule
+        // chose : une annotation, une collection ou un lien court.
         $cible = match (true) {
             $this->annotation_id !== null => ['type' => 'annotation', 'id' => (string) $this->annotation_id],
             $this->collection_id !== null => ['type' => 'collection', 'id' => (string) $this->collection_id],
+            // Un lien court est désigné par son slug (ce que voit l'utilisateur), pas par son id.
             default => ['type' => 'lien_court', 'id' => LienCourt::query()->whereKey($this->lien_court_id)->value('slug')],
         };
 
